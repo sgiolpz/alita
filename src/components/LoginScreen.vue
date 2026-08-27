@@ -38,7 +38,7 @@ async function entrar() {
         </div>
 
         <p class="font-display mt-5 text-lg leading-none font-bold text-cacao-900">
-          Te damos la bienvenida
+          Te doy la bienvenida
         </p>
       </div>
 

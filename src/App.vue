@@ -14,6 +14,7 @@ type Screen = "ventas" | "inventario" | "fiados" | "usuarios";
 
 const screen = ref<Screen>("ventas");
 const toast = ref<string | null>(null);
+const menuAbierto = ref(false);
 let toastTimer: number | undefined;
 
 const sesion = useQuery(api.auth.me, {});
@@ -37,6 +38,12 @@ const tabs = computed<{ id: Screen; label: string }[]>(() => [
   { id: "fiados", label: "Fiados" },
   ...(usuario.value?.admin ? [{ id: "usuarios" as const, label: "Usuarios" }] : []),
 ]);
+
+/** Elegir una sección en el teléfono cierra el menú: si no, tapa la pantalla. */
+function irA(destino: Screen) {
+  screen.value = destino;
+  menuAbierto.value = false;
+}
 
 async function cerrarSesion() {
   await salir.run({});
@@ -79,7 +86,7 @@ function showToast(message: string) {
   <LoginScreen v-else-if="usuario === null" @entro="(name) => showToast('Hola, ' + name + '.')" />
 
   <div v-else class="min-h-screen">
-    <header class="bg-cacao-900 text-arena-100">
+    <header class="relative bg-cacao-900 text-arena-100">
       <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-4 px-4 py-4 sm:px-6">
         <div class="flex items-center gap-3">
           <!-- Alita, la pug que le da el nombre a la app. -->
@@ -89,20 +96,53 @@ function showToast(message: string) {
           </h1>
         </div>
 
-        <nav class="order-3 w-full sm:order-none sm:w-auto" aria-label="Secciones">
-          <div class="flex gap-1 rounded-xl bg-cacao-950/60 p-1">
+        <!-- En el teléfono todo esto se pliega tras la hamburguesa. -->
+        <button
+          class="ml-auto rounded-lg border border-arena-300/30 p-2 text-arena-200 transition hover:bg-cacao-950/60 sm:hidden"
+          type="button"
+          :aria-expanded="menuAbierto"
+          aria-controls="menu-principal"
+          :aria-label="menuAbierto ? 'Ocultar el menú' : 'Ver el menú'"
+          @click="menuAbierto = !menuAbierto"
+        >
+          <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <template v-if="menuAbierto">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </template>
+            <template v-else>
+              <path d="M4 7h16M4 12h16M4 17h16" />
+            </template>
+          </svg>
+        </button>
+
+        <!-- Al tocar fuera se cierra, como cualquier menú del teléfono. -->
+        <div
+          v-if="menuAbierto"
+          class="fixed inset-0 z-30 sm:hidden"
+          aria-hidden="true"
+          @click="menuAbierto = false"
+        ></div>
+
+        <div
+          id="menu-principal"
+          class="absolute top-full right-4 z-40 w-56 rounded-xl border border-arena-300/15 bg-cacao-950 p-2 shadow-[0_18px_40px_-16px_rgb(0_0_0/0.75)] sm:contents"
+          :class="menuAbierto ? 'flex flex-col gap-2' : 'hidden sm:contents'"
+        >
+        <nav class="w-full sm:order-none sm:w-auto" aria-label="Secciones">
+          <!-- En el teléfono es una lista hacia abajo; en escritorio, una fila. -->
+          <div class="flex flex-col gap-1 sm:flex-row sm:rounded-xl sm:bg-cacao-950/60 sm:p-1">
             <button
               v-for="tab in tabs"
               :key="tab.id"
               type="button"
-              class="flex-1 rounded-lg px-4 py-2 text-sm font-semibold transition sm:flex-none"
+              class="flex items-center rounded-lg px-3 py-2.5 text-left text-sm font-semibold transition sm:block sm:flex-none sm:px-4 sm:py-2 sm:text-center"
               :class="
                 screen === tab.id
                   ? 'bg-arena-300 text-cacao-900'
                   : 'text-arena-200 hover:bg-cacao-900/70'
               "
               :aria-current="screen === tab.id ? 'page' : undefined"
-              @click="screen = tab.id"
+              @click="irA(tab.id)"
             >
               {{ tab.label }}
               <span
@@ -116,7 +156,9 @@ function showToast(message: string) {
           </div>
         </nav>
 
-        <div class="ml-auto flex items-center gap-3 sm:gap-5">
+        <div
+          class="flex items-center justify-between gap-3 border-t border-arena-300/15 px-1 pt-2 sm:ml-auto sm:gap-5 sm:border-0 sm:px-0 sm:pt-0"
+        >
           <p class="hidden text-sm text-arena-300 first-letter:uppercase sm:block">
             {{ longDate(Date.now()) }}
           </p>
@@ -131,6 +173,7 @@ function showToast(message: string) {
               Salir
             </button>
           </div>
+        </div>
         </div>
       </div>
     </header>
