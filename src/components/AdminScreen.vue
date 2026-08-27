@@ -1,0 +1,212 @@
+<script setup lang="ts">
+import { computed, reactive, ref } from "vue";
+import { api } from "../../convex/_generated/api";
+import { useAction, useMutation, useQuery } from "../lib/convex";
+
+type Usuario = { _id: string; username: string; name: string; admin: boolean };
+
+const emit = defineEmits<{ toast: [message: string] }>();
+
+const users = useQuery(api.users.list, {});
+const yo = useQuery(api.auth.me, {});
+const crear = useAction(api.users.create);
+const cambiarClave = useAction(api.users.setPassword);
+const setAdmin = useMutation(api.users.setAdmin);
+const eliminar = useMutation(api.users.remove);
+
+const lista = computed<Usuario[]>(() => (users.data.value as Usuario[] | undefined) ?? []);
+const miUsuario = computed(
+  () => (yo.data.value as { username: string } | null | undefined)?.username,
+);
+
+const abierto = ref<string | null>(null);
+const clave = ref("");
+const nuevo = reactive({ name: "", username: "", password: "", admin: false });
+
+function abrirClave(user: Usuario) {
+  abierto.value = abierto.value === user._id ? null : user._id;
+  clave.value = "";
+}
+
+async function guardarClave(user: Usuario) {
+  const hecho = await cambiarClave.run({ userId: user._id as never, password: clave.value });
+  if (hecho === undefined) return;
+  abierto.value = null;
+  clave.value = "";
+  emit("toast", `${user.name} tiene una contraseña nueva.`);
+}
+
+async function alternarAdmin(user: Usuario) {
+  const hecho = await setAdmin.run({ userId: user._id as never, admin: !user.admin });
+  if (hecho === undefined) return;
+  emit("toast", user.admin ? `${user.name} ya no administra.` : `${user.name} ahora administra.`);
+}
+
+async function borrar(user: Usuario) {
+  const hecho = await eliminar.run({ userId: user._id as never });
+  if (hecho === undefined) return;
+  emit("toast", `Se eliminó la cuenta de ${user.name}.`);
+}
+
+async function crearCuenta() {
+  const id = await crear.run({
+    username: nuevo.username,
+    name: nuevo.name,
+    password: nuevo.password,
+    admin: nuevo.admin,
+  });
+  if (!id) return;
+  const nombre = nuevo.name;
+  Object.assign(nuevo, { name: "", username: "", password: "", admin: false });
+  emit("toast", `${nombre} ya puede entrar.`);
+}
+</script>
+
+<template>
+  <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+    <section class="order-2 lg:order-1">
+      <h2 class="font-display mb-3 text-2xl font-bold text-cacao-900">Usuarios</h2>
+
+      <ul v-if="lista.length" class="space-y-3">
+        <li v-for="user in lista" :key="user._id" class="card overflow-hidden">
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-3 p-4">
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <h3 class="font-display text-lg leading-tight font-bold text-cacao-900">
+                  {{ user.name }}
+                </h3>
+                <span
+                  v-if="user.admin"
+                  class="rounded-full bg-piel-700/12 px-2 py-0.5 text-[0.68rem] font-semibold text-piel-800"
+                >
+                  Administra
+                </span>
+                <span v-if="user.username === miUsuario" class="text-xs text-piel-700">— eres tú</span>
+              </div>
+              <p class="tabular mt-0.5 text-sm text-piel-700">{{ user.username }}</p>
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+              <button class="btn-ghost text-sm" type="button" @click="abrirClave(user)">
+                Cambiar contraseña
+              </button>
+              <button
+                class="btn-ghost text-sm"
+                type="button"
+                :disabled="setAdmin.pending.value"
+                @click="alternarAdmin(user)"
+              >
+                {{ user.admin ? "Quitar administración" : "Hacer administrador" }}
+              </button>
+              <button
+                v-if="user.username !== miUsuario"
+                class="btn-ghost text-sm"
+                type="button"
+                :disabled="eliminar.pending.value"
+                @click="borrar(user)"
+              >
+                Eliminar
+              </button>
+            </div>
+          </div>
+
+          <div v-if="abierto === user._id" class="border-t border-arena-200 bg-arena-50 p-4">
+            <div class="flex flex-wrap items-end gap-3">
+              <div class="min-w-48 flex-1">
+                <label class="label" :for="`clave-${user._id}`">
+                  Contraseña nueva para {{ user.name }}
+                </label>
+                <input
+                  :id="`clave-${user._id}`"
+                  v-model="clave"
+                  class="field"
+                  type="password"
+                  autocomplete="new-password"
+                  placeholder="Al menos 4 caracteres"
+                  @keydown.enter="guardarClave(user)"
+                />
+              </div>
+              <button
+                class="btn-primary"
+                type="button"
+                :disabled="cambiarClave.pending.value"
+                @click="guardarClave(user)"
+              >
+                Guardar
+              </button>
+              <button class="btn-ghost" type="button" @click="abierto = null">Cerrar</button>
+            </div>
+            <p class="mt-3 text-xs text-piel-700">
+              Al cambiarla se cierran las sesiones que esa cuenta tenga abiertas en otros equipos.
+            </p>
+          </div>
+        </li>
+      </ul>
+
+      <p v-else-if="users.loading.value" class="card p-8 text-center text-piel-700">
+        Cargando usuarios…
+      </p>
+
+      <p
+        v-if="setAdmin.error.value || eliminar.error.value || cambiarClave.error.value"
+        class="mt-3 text-sm text-quemado"
+      >
+        {{ setAdmin.error.value || eliminar.error.value || cambiarClave.error.value }}
+      </p>
+    </section>
+
+    <aside class="order-1 lg:order-2">
+      <form class="card p-5 lg:sticky lg:top-6" @submit.prevent="crearCuenta">
+        <h3 class="font-display text-xl font-bold text-cacao-900">Crear cuenta</h3>
+        <p class="mt-1 text-sm text-piel-700">
+          Quien la reciba podrá entrar y vender. Solo quien administra ve esta pantalla.
+        </p>
+
+        <div class="mt-5 space-y-4">
+          <div>
+            <label class="label" for="admin-name">Nombre</label>
+            <input id="admin-name" v-model="nuevo.name" class="field" placeholder="Cómo se llama" required />
+          </div>
+          <div>
+            <label class="label" for="admin-user">Usuario</label>
+            <input
+              id="admin-user"
+              v-model="nuevo.username"
+              class="field"
+              autocapitalize="none"
+              spellcheck="false"
+              placeholder="Con qué entra"
+              required
+            />
+          </div>
+          <div>
+            <label class="label" for="admin-pass">Contraseña</label>
+            <input
+              id="admin-pass"
+              v-model="nuevo.password"
+              class="field"
+              type="password"
+              autocomplete="new-password"
+              placeholder="Al menos 4 caracteres"
+              required
+            />
+          </div>
+          <label class="flex items-center gap-2.5 text-sm text-piel-800">
+            <input
+              v-model="nuevo.admin"
+              type="checkbox"
+              class="h-4 w-4 rounded border-arena-300 accent-piel-700"
+            />
+            También administra usuarios
+          </label>
+        </div>
+
+        <p v-if="crear.error.value" class="mt-4 text-sm text-quemado">{{ crear.error.value }}</p>
+
+        <button class="btn-primary mt-5 w-full" type="submit" :disabled="crear.pending.value">
+          Crear cuenta
+        </button>
+      </form>
+    </aside>
+  </div>
+</template>

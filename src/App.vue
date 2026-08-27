@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { api } from "../convex/_generated/api";
+import AdminScreen from "./components/AdminScreen.vue";
 import DebtsScreen from "./components/DebtsScreen.vue";
 import InventoryScreen from "./components/InventoryScreen.vue";
 import LoginScreen from "./components/LoginScreen.vue";
@@ -9,7 +10,7 @@ import { convexReady, useMutation, useQuery } from "./lib/convex";
 import { longDate } from "./lib/format";
 import { setToken } from "./lib/session";
 
-type Screen = "ventas" | "inventario" | "fiados";
+type Screen = "ventas" | "inventario" | "fiados" | "usuarios";
 
 const screen = ref<Screen>("ventas");
 const toast = ref<string | null>(null);
@@ -20,7 +21,7 @@ const salir = useMutation(api.auth.signOut);
 
 // undefined mientras se pregunta, null si no hay nadie dentro.
 const usuario = computed(
-  () => sesion.data.value as { name: string; username: string } | null | undefined,
+  () => sesion.data.value as { name: string; username: string; admin: boolean } | null | undefined,
 );
 
 const debts = useQuery(api.sales.debts, {});
@@ -29,15 +30,18 @@ const deudores = computed(
   () => (debts.data.value as { clientes: unknown[] } | undefined)?.clientes.length ?? 0,
 );
 
-const tabs: { id: Screen; label: string }[] = [
+// La pestaña de usuarios solo existe para quien administra.
+const tabs = computed<{ id: Screen; label: string }[]>(() => [
   { id: "ventas", label: "Ventas" },
   { id: "inventario", label: "Inventario" },
   { id: "fiados", label: "Fiados" },
-];
+  ...(usuario.value?.admin ? [{ id: "usuarios" as const, label: "Usuarios" }] : []),
+]);
 
 async function cerrarSesion() {
   await salir.run({});
   setToken(null);
+  screen.value = "ventas";
 }
 
 function showToast(message: string) {
@@ -134,7 +138,8 @@ function showToast(message: string) {
     <main class="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
       <SalesScreen v-if="screen === 'ventas'" @toast="showToast" />
       <InventoryScreen v-else-if="screen === 'inventario'" @toast="showToast" />
-      <DebtsScreen v-else @toast="showToast" />
+      <DebtsScreen v-else-if="screen === 'fiados'" @toast="showToast" />
+      <AdminScreen v-else @toast="showToast" />
     </main>
   </div>
 

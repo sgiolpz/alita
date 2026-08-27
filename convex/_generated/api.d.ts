@@ -13,6 +13,7 @@ import type * as customers from "../customers.js";
 import type * as mensajes from "../mensajes.js";
 import type * as products from "../products.js";
 import type * as sales from "../sales.js";
+import type * as users from "../users.js";
 
 import type {
   ApiFromModules,
@@ -26,6 +27,7 @@ declare const fullApi: ApiFromModules<{
   mensajes: typeof mensajes;
   products: typeof products;
   sales: typeof sales;
+  users: typeof users;
 }>;
 
 /**

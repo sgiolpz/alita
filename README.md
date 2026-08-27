@@ -34,7 +34,8 @@ npm run dev      # en otra terminal
 convex/
   schema.ts     tablas products, stockMoves y sales
   products.ts   crear, editar, sumar stock, ajustar conteo, archivar
-  auth.ts       entrar, salir, sesiones y el guardia requireUser
+  auth.ts       entrar, salir, sesiones y los guardias requireUser/requireAdmin
+  users.ts      crear cuentas, cambiar contraseñas, nombrar administradores
   sales.ts      registrar venta (descuenta stock), historial por día, cobrar
                 fiados, deudas por persona, anular
   customers.ts  nombres a los que ya has fiado, para autocompletar
@@ -42,7 +43,8 @@ src/
   lib/convex.ts composables useQuery / useMutation sobre ConvexClient
   lib/format.ts moneda CLP, horas, rango del día, etiquetas de porción
   components/   LoginScreen, SalesScreen, InventoryScreen, DebtsScreen,
-                CustomerField, ProductForm, ProductRow, StockGauge
+                AdminScreen, CustomerField, ProductForm, ProductRow,
+                StockGauge
 ```
 
 ## Cómo se cuenta el stock
@@ -77,7 +79,24 @@ npx convex run auth:seed '{"password":"…"}' --prod   # producción
 ```
 
 Crea `sergio` e `ivanna` si no existen, ambos con esa contraseña, y deja intactos los que ya estén.
-Para cambiarle la contraseña a alguien que ya existe todavía no hay herramienta.
+
+## Administrar usuarios
+
+Quien administra ve una pestaña **Usuarios** donde crea cuentas, cambia contraseñas, nombra o quita
+administradores y elimina cuentas. Cambiar una contraseña cierra las sesiones que esa cuenta tuviera
+abiertas en otros equipos, menos la de quien hizo el cambio. Cualquiera puede cambiar la suya; solo
+quien administra puede cambiar la de otro.
+
+Dos reglas impiden dejar el sistema sin dueño: nadie puede quitarse a sí mismo la administración ni
+borrar su propia cuenta, y siempre tiene que quedar al menos un administrador.
+
+Los primeros administradores se nombran una vez por deployment, con una función que se cierra sola en
+cuanto existe alguno:
+
+```bash
+npx convex run users:bootstrapAdmins '{"usernames":["sergio","ivanna"]}'
+npx convex run users:bootstrapAdmins '{"usernames":["sergio","ivanna"]}' --prod
+```
 
 ## Fiado
 

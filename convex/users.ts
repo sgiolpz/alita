@@ -1,0 +1,189 @@
+import { ConvexError, v } from "convex/values";
+import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import {
+  action,
+  internalMutation,
+  mutation,
+  query,
+  type ActionCtx,
+  type MutationCtx,
+} from "./_generated/server";
+import { azarHex, derivar, requireAdmin } from "./auth";
+
+const MINIMO = 4;
+
+export const list = query({
+  args: { token: v.string() },
+  handler: async (ctx, { token }) => {
+    await requireAdmin(ctx, token);
+
+    const users = await ctx.db.query("users").collect();
+    return users
+      .map((u) => ({ _id: u._id, username: u.username, name: u.name, admin: u.admin === true }))
+      .sort((a, b) => a.name.localeCompare(b.name, "es"));
+  },
+});
+
+/** Crear una cuenta. Va como acción porque hay que derivar la contraseña. */
+export const create = action({
+  args: {
+    token: v.string(),
+    username: v.string(),
+    name: v.string(),
+    password: v.string(),
+    admin: v.boolean(),
+  },
+  handler: async (ctx, { token, username, name, password, admin }): Promise<Id<"users">> => {
+    await exigirAdmin(ctx, token);
+
+    const usuario = username.trim().toLocaleLowerCase("es");
+    if (!/^[a-z0-9._-]{3,}$/.test(usuario)) {
+      throw new ConvexError("El usuario necesita al menos 3 letras o números, sin espacios.");
+    }
+    if (!name.trim()) throw new ConvexError("Falta el nombre.");
+    if (password.length < MINIMO) {
+      throw new ConvexError(`La contraseña necesita al menos ${MINIMO} caracteres.`);
+    }
+
+    const salt = azarHex(16);
+    const hash = await derivar(password, salt);
+    return await ctx.runMutation(internal.users.guardarNuevo, {
+      username: usuario,
+      name: name.trim(),
+      admin,
+      salt,
+      hash,
+    });
+  },
+});
+
+/** Cambiar una contraseña: la propia siempre, la ajena solo si administras. */
+export const setPassword = action({
+  args: { token: v.string(), userId: v.id("users"), password: v.string() },
+  handler: async (ctx, { token, userId, password }): Promise<null> => {
+    const quien = await sesion(ctx, token);
+    if (!quien.admin && quien._id !== userId) {
+      throw new ConvexError("Solo puedes cambiar tu propia contraseña.");
+    }
+    if (password.length < MINIMO) {
+      throw new ConvexError(`La contraseña necesita al menos ${MINIMO} caracteres.`);
+    }
+
+    const salt = azarHex(16);
+    const hash = await derivar(password, salt);
+    await ctx.runMutation(internal.users.guardarClave, { userId, salt, hash, token });
+    return null;
+  },
+});
+
+export const setAdmin = mutation({
+  args: { token: v.string(), userId: v.id("users"), admin: v.boolean() },
+  handler: async (ctx, { token, userId, admin }) => {
+    const quien = await requireAdmin(ctx, token);
+    if (quien._id === userId && !admin) {
+      throw new ConvexError("No puedes quitarte a ti quien administra.");
+    }
+    if (!admin) await exigirOtroAdmin(ctx, userId);
+
+    const user = await ctx.db.get(userId);
+    if (!user) throw new ConvexError("Esa cuenta ya no existe.");
+    await ctx.db.patch(userId, { admin });
+  },
+});
+
+export const remove = mutation({
+  args: { token: v.string(), userId: v.id("users") },
+  handler: async (ctx, { token, userId }) => {
+    const quien = await requireAdmin(ctx, token);
+    if (quien._id === userId) throw new ConvexError("No puedes borrar tu propia cuenta.");
+    await exigirOtroAdmin(ctx, userId);
+
+    const user = await ctx.db.get(userId);
+    if (!user) throw new ConvexError("Esa cuenta ya no existe.");
+
+    // Se va la cuenta y con ella cualquier sesión que hubiera dejado abierta.
+    for (const sesion of await ctx.db.query("sessions").collect()) {
+      if (sesion.userId === userId) await ctx.db.delete(sesion._id);
+    }
+    await ctx.db.delete(userId);
+  },
+});
+
+/**
+ * Nombra a los primeros administradores. Solo funciona mientras no haya ninguno,
+ * así que sirve una vez por deployment y después se cierra sola.
+ *
+ *     npx convex run users:bootstrapAdmins '{"usernames":["sergio","ivanna"]}'
+ */
+export const bootstrapAdmins = mutation({
+  args: { usernames: v.array(v.string()) },
+  handler: async (ctx, { usernames }) => {
+    const todos = await ctx.db.query("users").collect();
+    if (todos.some((u) => u.admin === true)) {
+      throw new ConvexError("Ya hay administradores: nómbralos desde la pantalla de usuarios.");
+    }
+
+    const nombrados: string[] = [];
+    for (const username of usernames.map((u) => u.trim().toLocaleLowerCase("es"))) {
+      const user = todos.find((u) => u.username === username);
+      if (!user) continue;
+      await ctx.db.patch(user._id, { admin: true });
+      nombrados.push(username);
+    }
+    return nombrados;
+  },
+});
+
+export const guardarNuevo = internalMutation({
+  args: {
+    username: v.string(),
+    name: v.string(),
+    admin: v.boolean(),
+    salt: v.string(),
+    hash: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const repetido = await ctx.db
+      .query("users")
+      .withIndex("by_username", (q) => q.eq("username", args.username))
+      .unique();
+    if (repetido) throw new ConvexError("Ese usuario ya existe.");
+
+    return await ctx.db.insert("users", args);
+  },
+});
+
+export const guardarClave = internalMutation({
+  args: { userId: v.id("users"), salt: v.string(), hash: v.string(), token: v.string() },
+  handler: async (ctx, { userId, salt, hash, token }) => {
+    const user = await ctx.db.get(userId);
+    if (!user) throw new ConvexError("Esa cuenta ya no existe.");
+    await ctx.db.patch(userId, { salt, hash });
+
+    // Cambiar la contraseña cierra las sesiones de esa cuenta, salvo la que la está cambiando.
+    for (const sesion of await ctx.db.query("sessions").collect()) {
+      if (sesion.userId === userId && sesion.token !== token) await ctx.db.delete(sesion._id);
+    }
+  },
+});
+
+/** No dejar el sistema sin nadie que pueda administrarlo. */
+async function exigirOtroAdmin(ctx: MutationCtx, userId: Id<"users">) {
+  const admins = (await ctx.db.query("users").collect()).filter((u) => u.admin === true);
+  if (admins.length <= 1 && admins.some((u) => u._id === userId)) {
+    throw new ConvexError("Tiene que quedar al menos un administrador.");
+  }
+}
+
+async function sesion(ctx: ActionCtx, token: string) {
+  const quien = await ctx.runQuery(internal.auth.sesionActual, { token });
+  if (!quien) throw new ConvexError("Tu sesión terminó. Vuelve a entrar.");
+  return quien;
+}
+
+async function exigirAdmin(ctx: ActionCtx, token: string) {
+  const quien = await sesion(ctx, token);
+  if (!quien.admin) throw new ConvexError("Solo un administrador puede hacer eso.");
+  return quien;
+}

@@ -32,6 +32,31 @@ export async function requireUser(ctx: QueryCtx, token: string) {
   return user;
 }
 
+/** Como requireUser, pero además exige que la persona administre. */
+export async function requireAdmin(ctx: QueryCtx, token: string) {
+  const user = await requireUser(ctx, token);
+  if (user.admin !== true) {
+    throw new ConvexError("Solo un administrador puede hacer eso.");
+  }
+  return user;
+}
+
+/** Para las acciones, que no tocan la base directamente y necesitan preguntar. */
+export const sesionActual = internalQuery({
+  args: { token: v.string() },
+  handler: async (ctx, { token }) => {
+    const sesion = await ctx.db
+      .query("sessions")
+      .withIndex("by_token", (q) => q.eq("token", token))
+      .unique();
+    if (!sesion || sesion.expiresAt < Date.now()) return null;
+
+    const user = await ctx.db.get(sesion.userId);
+    if (!user) return null;
+    return { _id: user._id, name: user.name, username: user.username, admin: user.admin === true };
+  },
+});
+
 /** Quién está conectado. Devuelve null en vez de fallar: es lo que decide qué pantalla mostrar. */
 export const me = query({
   args: { token: v.string() },
@@ -45,7 +70,9 @@ export const me = query({
     if (!sesion || sesion.expiresAt < Date.now()) return null;
 
     const user = await ctx.db.get(sesion.userId);
-    return user ? { name: user.name, username: user.username } : null;
+    return user
+      ? { name: user.name, username: user.username, admin: user.admin === true }
+      : null;
   },
 });
 
@@ -154,7 +181,7 @@ export const abrirSesion = internalMutation({
   },
 });
 
-async function derivar(password: string, saltHex: string) {
+export async function derivar(password: string, saltHex: string) {
   const key = await crypto.subtle.importKey(
     "raw",
     new TextEncoder().encode(password),
@@ -178,7 +205,7 @@ function iguales(a: string, b: string) {
   return diferencia === 0;
 }
 
-function azarHex(bytes: number) {
+export function azarHex(bytes: number) {
   return aHex(crypto.getRandomValues(new Uint8Array(bytes)));
 }
 

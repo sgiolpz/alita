@@ -35,6 +35,8 @@ export default defineSchema({
   users: defineTable({
     username: v.string(), // en minúsculas, es lo que se escribe al entrar
     name: v.string(), // como se muestra en pantalla
+    // Manda en la pantalla de usuarios: crea cuentas y cambia contraseñas.
+    admin: v.optional(v.boolean()),
     salt: v.string(),
     hash: v.string(),
   }).index("by_username", ["username"]),
