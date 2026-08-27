@@ -2,6 +2,7 @@ import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx } from "./_generated/server";
 import { requireUser } from "./auth";
+import { buscarCarga, sumarCarga } from "./holdings";
 
 export const create = mutation({
   args: {
@@ -10,7 +11,7 @@ export const create = mutation({
     customer: v.optional(v.string()),
   },
   handler: async (ctx, { token, items, customer }) => {
-    await requireUser(ctx, token);
+    const vendedor = await requireUser(ctx, token);
 
     if (items.length === 0) throw new ConvexError("Agrega al menos un producto a la venta.");
 
@@ -28,9 +29,13 @@ export const create = mutation({
       const productId = ctx.db.normalizeId("products", id);
       const product = productId && (await ctx.db.get(productId));
       if (!productId || !product) throw new ConvexError("Un producto de la venta ya no existe.");
-      if (product.stock < quantity) {
+
+      // Se vende lo que uno lleva encima, no lo que hay en bodega.
+      const holding = await buscarCarga(ctx, vendedor._id, productId);
+      const lleva = holding?.stock ?? 0;
+      if (lleva < quantity) {
         throw new ConvexError(
-          `Quedan ${product.stock} de ${product.name} y estás vendiendo ${quantity}.`,
+          `Llevas ${lleva} de ${product.name} y estás vendiendo ${quantity}.`,
         );
       }
       const portionLabel =
@@ -60,6 +65,7 @@ export const create = mutation({
     const saleId = await ctx.db.insert("sales", {
       items: lines.map((l) => l.line),
       total,
+      sellerId: vendedor._id,
       customer: nombre,
       // Al contado se paga en el acto; el fiado queda sin fecha hasta que salden.
       paidAt: nombre ? undefined : now,
@@ -68,17 +74,8 @@ export const create = mutation({
 
     if (nombre) await recordarCliente(ctx, nombre, now);
 
-    for (const { productId, product, line } of lines) {
-      const stockAfter = product.stock - line.quantity;
-      await ctx.db.patch(productId, { stock: stockAfter });
-      await ctx.db.insert("stockMoves", {
-        productId,
-        kind: "venta",
-        quantity: -line.quantity,
-        stockAfter,
-        saleId,
-        createdAt: now,
-      });
+    for (const { productId, line } of lines) {
+      await sumarCarga(ctx, vendedor._id, productId, -line.quantity);
     }
 
     return { saleId, total };
@@ -218,10 +215,17 @@ export const remove = mutation({
     const sale = await ctx.db.get(saleId);
     if (!sale) throw new ConvexError("Esa venta ya no existe.");
 
-    // Devolver al inventario lo que se había descontado.
+    // Lo vendido vuelve a manos de quien vendió, que es de donde salió.
     for (const item of sale.items) {
       const product = await ctx.db.get(item.productId);
       if (!product) continue;
+
+      if (sale.sellerId) {
+        await sumarCarga(ctx, sale.sellerId, item.productId, item.quantity);
+        continue;
+      }
+
+      // Las ventas anteriores al reparto salieron de la bodega: allá vuelven.
       const stockAfter = product.stock + item.quantity;
       await ctx.db.patch(item.productId, { stock: stockAfter });
       await ctx.db.insert("stockMoves", {

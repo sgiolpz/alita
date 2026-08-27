@@ -21,6 +21,8 @@ type Product = {
 const emit = defineEmits<{ toast: [message: string] }>();
 
 const all = useQuery(api.products.list, { includeArchived: true });
+const reparto = useQuery(api.holdings.list, {});
+const yo = useQuery(api.auth.me, {});
 const setActive = useMutation(api.products.setActive);
 
 const search = ref("");
@@ -35,6 +37,26 @@ const visible = computed(() => {
   if (!term) return active.value;
   return active.value.filter((p) => p.name.toLowerCase().includes(term));
 });
+
+type Holder = { productId: string; userId: string; userName: string; stock: number };
+
+const holders = computed<Holder[]>(() => (reparto.data.value as Holder[] | undefined) ?? []);
+const esAdmin = computed(
+  () => (yo.data.value as { admin: boolean } | null | undefined)?.admin === true,
+);
+
+/** Quién lleva qué, agrupado por producto para repartirlo entre las filas. */
+const porProducto = computed(() => {
+  const mapa = new Map<string, Holder[]>();
+  for (const fila of holders.value) {
+    const lista = mapa.get(fila.productId);
+    if (lista) lista.push(fila);
+    else mapa.set(fila.productId, [fila]);
+  }
+  return mapa;
+});
+
+const repartido = computed(() => holders.value.reduce((n, h) => n + h.stock, 0));
 
 const scale = computed(() => Math.max(1, ...active.value.map((p) => p.stock)));
 const portions = computed(() => active.value.reduce((n, p) => n + p.stock, 0));
@@ -54,10 +76,11 @@ async function restore(product: Product) {
 
 <template>
   <div class="space-y-6">
-    <section class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <section class="grid grid-cols-2 gap-3 lg:grid-cols-5">
       <div v-for="stat in [
           { label: 'Productos', value: String(active.length), hint: 'en catálogo' },
-          { label: 'Porciones', value: String(portions), hint: 'listas para vender' },
+          { label: 'En bodega', value: String(portions), hint: 'sin repartir' },
+          { label: 'Repartido', value: String(repartido), hint: 'en manos de la gente' },
           { label: 'Valor', value: money(value), hint: 'a precio de venta' },
           { label: 'Por reponer', value: String(toRestock.length), hint: 'bajo el aviso' },
         ]" :key="stat.label" class="card px-4 py-3">
@@ -93,6 +116,8 @@ async function restore(product: Product) {
             :key="product._id"
             :product="product"
             :scale="scale"
+            :holders="porProducto.get(product._id) ?? []"
+            :admin="esAdmin"
             @edit="startEdit"
             @done="emit('toast', $event)"
           />

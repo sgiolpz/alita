@@ -25,12 +25,24 @@ async function entrar() {
   <div class="flex min-h-screen items-center justify-center px-4 py-10">
     <form class="card w-full max-w-sm p-7" @submit.prevent="entrar">
       <div class="flex flex-col items-center text-center">
-        <img src="/alita.png" alt="" class="h-16 w-auto" />
-        <h1 class="font-display mt-2 text-3xl leading-none font-extrabold text-cacao-900">Alita</h1>
-        <p class="mt-2 text-sm text-piel-700">Entra para registrar ventas y ver el inventario.</p>
+        <img src="/alita.png" alt="" class="h-20 w-auto" />
+
+        <!-- Alita se presenta: el globo hace que la frase se lea como suya. -->
+        <div class="relative mt-3 w-full rounded-2xl border border-arena-200 bg-arena-50 px-4 py-3">
+          <span
+            class="absolute -top-[7px] left-1/2 h-3 w-3 -translate-x-1/2 rotate-45 border-t border-l border-arena-200 bg-arena-50"
+            aria-hidden="true"
+          ></span>
+          <h1 class="font-display text-2xl leading-none font-extrabold text-cacao-900">Soy Alita</h1>
+          <p class="mt-2 text-sm text-piel-700">Me encanta comer y dormir.</p>
+        </div>
+
+        <p class="font-display mt-5 text-lg leading-none font-bold text-cacao-900">
+          Te damos la bienvenida
+        </p>
       </div>
 
-      <div class="mt-6 space-y-4">
+      <div class="mt-5 space-y-4">
         <div>
           <label class="label" for="login-user">Usuario</label>
           <input
@@ -70,6 +82,8 @@ async function entrar() {
       <button class="btn-primary mt-6 w-full py-3" type="submit" :disabled="signIn.pending.value">
         {{ signIn.pending.value ? "Entrando…" : "Entrar" }}
       </button>
+
+      <p class="mt-5 text-center text-xs text-piel-700">Registrar ventas y ver el inventario.</p>
     </form>
   </div>
 </template>

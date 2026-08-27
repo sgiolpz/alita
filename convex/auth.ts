@@ -71,7 +71,7 @@ export const me = query({
 
     const user = await ctx.db.get(sesion.userId);
     return user
-      ? { name: user.name, username: user.username, admin: user.admin === true }
+      ? { _id: user._id, name: user.name, username: user.username, admin: user.admin === true }
       : null;
   },
 });

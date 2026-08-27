@@ -3,6 +3,7 @@ import { computed, ref } from "vue";
 import { api } from "../../convex/_generated/api";
 import { useMutation } from "../lib/convex";
 import { money } from "../lib/format";
+import DeliveryPanel from "./DeliveryPanel.vue";
 import StockGauge from "./StockGauge.vue";
 
 type Product = {
@@ -17,14 +18,21 @@ type Product = {
   active: boolean;
 };
 
-const props = defineProps<{ product: Product; scale: number }>();
+type Holder = { userId: string; userName: string; stock: number };
+
+const props = defineProps<{
+  product: Product;
+  scale: number;
+  holders: Holder[];
+  admin: boolean;
+}>();
 const emit = defineEmits<{ edit: [product: Product]; done: [message: string] }>();
 
 const addStock = useMutation(api.products.addStock);
 const setStock = useMutation(api.products.setStock);
 const setActive = useMutation(api.products.setActive);
 
-const panel = ref<"none" | "agregar" | "ajustar">("none");
+const panel = ref<"none" | "agregar" | "ajustar" | "entregar">("none");
 const amount = ref(12);
 const counted = ref(props.product.stock);
 const note = ref("");
@@ -36,7 +44,7 @@ const state = computed(() => {
   return { label: "Surtido", class: "bg-brote/15 text-brote" };
 });
 
-function open(next: "agregar" | "ajustar") {
+function open(next: "agregar" | "ajustar" | "entregar") {
   panel.value = panel.value === next ? "none" : next;
   counted.value = props.product.stock;
   note.value = "";
@@ -95,8 +103,20 @@ async function archive() {
           aviso desde <span class="tabular">{{ product.minStock }}</span>
         </p>
 
+        <p v-if="holders.length" class="mt-1.5 text-sm text-piel-800">
+          <span class="label mb-0 mr-1 inline">Repartido</span>
+          <span v-for="(quien, i) in holders" :key="quien.userId">
+            <template v-if="i > 0"> · </template>
+            {{ quien.userName }}
+            <span class="tabular font-semibold">{{ quien.stock }}</span>
+          </span>
+        </p>
+
         <div class="mt-3 flex flex-wrap gap-2">
           <button class="btn-ghost text-sm" type="button" @click="open('agregar')">Agregar stock</button>
+          <button v-if="admin" class="btn-ghost text-sm" type="button" @click="open('entregar')">
+            Entregar
+          </button>
           <button class="btn-ghost text-sm" type="button" @click="open('ajustar')">Ajustar conteo</button>
           <button class="btn-ghost text-sm" type="button" @click="emit('edit', product)">Editar</button>
           <button class="btn-ghost text-sm" type="button" @click="archive">Archivar</button>
@@ -104,14 +124,26 @@ async function archive() {
       </div>
 
       <p class="hidden shrink-0 text-right sm:block">
-        <span class="label mb-0">En stock</span>
+        <span class="label mb-0">En bodega</span>
         <span class="tabular text-lg font-semibold text-piel-800">
           {{ money(product.price * product.stock) }}
         </span>
       </p>
     </div>
 
-    <div v-if="panel !== 'none'" class="border-t border-arena-200 bg-arena-50 p-4">
+    <DeliveryPanel
+      v-if="panel === 'entregar'"
+      :product="product"
+      :holders="holders"
+      @done="
+        (mensaje) => {
+          emit('done', mensaje);
+        }
+      "
+      @cerrar="panel = 'none'"
+    />
+
+    <div v-else-if="panel !== 'none'" class="border-t border-arena-200 bg-arena-50 p-4">
       <div class="flex flex-wrap items-end gap-3">
         <div class="w-32">
           <label class="label" :for="`qty-${product._id}`">
@@ -136,13 +168,13 @@ async function archive() {
             step="1"
           />
         </div>
-        <div class="min-w-40 flex-1">
+        <div v-if="panel === 'ajustar'" class="min-w-40 flex-1">
           <label class="label" :for="`note-${product._id}`">Nota</label>
           <input
             :id="`note-${product._id}`"
             v-model="note"
             class="field"
-            :placeholder="panel === 'agregar' ? 'Tanda del martes' : 'Merma, humedad, regalo…'"
+            placeholder="Merma, humedad, regalo…"
           />
         </div>
         <button

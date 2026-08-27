@@ -20,15 +20,34 @@ export default defineSchema({
   // Bitácora de todo lo que entra y sale del inventario.
   stockMoves: defineTable({
     productId: v.id("products"),
-    kind: v.union(v.literal("entrada"), v.literal("ajuste"), v.literal("venta")),
+    kind: v.union(
+      v.literal("entrada"),
+      v.literal("ajuste"),
+      v.literal("venta"), // ventas anteriores al reparto por persona
+      v.literal("entrega"),
+      v.literal("devolucion"),
+    ),
     quantity: v.number(), // positivo entra, negativo sale
     stockAfter: v.number(),
+    // Quién recibió la entrega o quién hizo la devolución.
+    userId: v.optional(v.id("users")),
     note: v.optional(v.string()),
     saleId: v.optional(v.id("sales")),
     createdAt: v.number(),
   })
     .index("by_product", ["productId"])
     .index("by_createdAt", ["createdAt"]),
+
+  // Lo que cada persona lleva encima para vender. La bodega ya se lo entregó, y
+  // al registrar una venta el descuento sale de aquí, no del stock central.
+  holdings: defineTable({
+    userId: v.id("users"),
+    productId: v.id("products"),
+    stock: v.number(),
+  })
+    .index("by_user", ["userId"])
+    .index("by_user_product", ["userId", "productId"])
+    .index("by_product", ["productId"]),
 
   // Quién puede entrar. La contraseña nunca se guarda: solo su derivación PBKDF2
   // con una sal distinta por usuario.
@@ -72,6 +91,8 @@ export default defineSchema({
       }),
     ),
     total: v.number(),
+    // Quién vendió: la venta salió de lo que esa persona llevaba.
+    sellerId: v.optional(v.id("users")),
     // Con cliente, la venta quedó fiada: se la lleva ahora y paga después.
     customer: v.optional(v.string()),
     // Cuándo se pagó. Una venta al contado nace pagada; un fiado no tiene fecha

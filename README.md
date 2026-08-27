@@ -2,9 +2,9 @@
 
 Registro de ventas e inventario para un negocio que vende por porciones.
 
-- **Ventas** — arma la venta tocando productos, ajusta cantidades y al registrarla el inventario se descuenta solo. Abajo queda el historial de los dos últimos días que tuvieron ventas, cada uno con su total, sus porciones y cuánto quedó fiado.
+- **Ventas** — cada quien vende lo que le entregaron, no la bodega entera: arma la venta tocando productos, ajusta cantidades y al registrarla el inventario se descuenta solo. Abajo queda el historial de los dos últimos días que tuvieron ventas, cada uno con su total, sus porciones y cuánto quedó fiado.
 - **Fiados** — anotar un cliente en la venta significa que se la lleva y paga después. Esta pantalla junta lo pendiente por persona, con cuánto debe, desde cuándo y el detalle de lo que se llevó, y permite cobrar una venta o todas de una vez.
-- **Inventario** — crea el producto (nombre, porción en gramos o unidades, precio), súmale porciones cuando llega una tanda, ajusta el conteo cuando algo no cuadra y mira de un vistazo cuánto queda de cada uno.
+- **Inventario** — la bodega: crea el producto (nombre, porción en gramos o unidades, precio), súmale porciones cuando llega una tanda, ajusta el conteo cuando algo no cuadra, y **entrega** porciones a quien va a venderlas o recibe de vuelta lo que sobró.
 
 Precios en pesos chilenos, sin decimales.
 
@@ -36,22 +36,29 @@ convex/
   products.ts   crear, editar, sumar stock, ajustar conteo, archivar
   auth.ts       entrar, salir, sesiones y los guardias requireUser/requireAdmin
   users.ts      crear cuentas, cambiar contraseñas, nombrar administradores
-  sales.ts      registrar venta (descuenta stock), historial por día, cobrar
+  holdings.ts   lo que lleva cada persona: entregar, devolver, consultar
+  sales.ts      registrar venta (descuenta lo que lleva), historial por día, cobrar
                 fiados, deudas por persona, anular
   customers.ts  nombres a los que ya has fiado, para autocompletar
 src/
   lib/convex.ts composables useQuery / useMutation sobre ConvexClient
   lib/format.ts moneda CLP, horas, rango del día, etiquetas de porción
   components/   LoginScreen, SalesScreen, InventoryScreen, DebtsScreen,
-                AdminScreen, CustomerField, ProductForm, ProductRow,
-                StockGauge
+                AdminScreen, DeliveryPanel, CustomerField, ProductForm,
+                ProductRow, StockGauge
 ```
 
 ## Cómo se cuenta el stock
 
-El producto define su porción —250 g, 1 unidad— y el inventario cuenta **porciones listas para
-vender**. Vender una porción descuenta una porción. Cada movimiento (entrada, ajuste, venta) queda
-guardado en `stockMoves` con el stock que quedó, así que la historia del inventario es reconstruible.
+El producto define su porción —250 g, 1 unidad— y todo se cuenta en **porciones listas para vender**.
+
+El stock vive en dos lugares. `products.stock` es la **bodega**: lo que hay guardado sin repartir.
+La tabla `holdings` es lo que **lleva cada persona**, y de ahí sale el descuento al vender: quien no
+tiene una porción encima no puede venderla, por mucho que la bodega esté llena.
+
+La bodega baja solo cuando se entrega, y sube cuando entra una tanda o alguien devuelve lo que no
+vendió. Esos movimientos quedan en `stockMoves` con el stock resultante y con a quién se entregó.
+Anular una venta devuelve las porciones a quien vendió, que es de donde salieron.
 
 ## Desplegar en Vercel
 

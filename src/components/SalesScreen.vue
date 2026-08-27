@@ -16,7 +16,8 @@ type Product = {
 
 const emit = defineEmits<{ toast: [message: string] }>();
 
-const products = useQuery(api.products.list, {});
+// Solo se vende lo que uno lleva encima, no todo el catálogo.
+const products = useQuery(api.holdings.mine, {});
 // El desfase del navegador decide dónde corta cada día para quien está vendiendo.
 const historial = useQuery(api.sales.recentDays, {
   days: 2,
@@ -117,7 +118,7 @@ async function cobrar(sale: Sale) {
 
 async function cancelSale(saleId: string) {
   await removeSale.run({ saleId: saleId as never });
-  emit("toast", "Venta anulada y porciones devueltas al inventario.");
+  emit("toast", "Venta anulada. Las porciones volvieron a lo que llevas.");
 }
 </script>
 
@@ -173,7 +174,7 @@ async function cancelSale(saleId: string) {
                           : 'text-piel-700/70'
                     "
                   >
-                    {{ product.stock <= 0 ? "Agotado" : "Quedan " + product.stock }}
+                    {{ product.stock <= 0 ? "Sin stock" : "Llevas " + product.stock }}
                   </span>
                 </div>
               </button>
@@ -181,13 +182,18 @@ async function cancelSale(saleId: string) {
           </ul>
 
           <p v-else-if="products.loading.value" class="card p-8 text-center text-piel-700">
-            Cargando productos…
+            Cargando lo que llevas…
           </p>
 
+          <div v-else-if="search" class="card p-8 text-center text-piel-700">
+            No llevas ningún producto que se llame así.
+          </div>
+
           <div v-else class="card p-8 text-center">
-            <p class="font-display text-lg font-bold text-cacao-900">No hay nada que vender todavía</p>
+            <p class="font-display text-lg font-bold text-cacao-900">Todavía no llevas nada</p>
             <p class="mt-1 text-sm text-piel-700">
-              Crea productos en Inventario y aparecerán aquí listos para cobrar.
+              Se vende lo que te entregan de la bodega. Pide una entrega desde Inventario y
+              aparecerá aquí.
             </p>
           </div>
         </section>
