@@ -1,0 +1,145 @@
+<script setup lang="ts">
+import { computed, ref } from "vue";
+import { api } from "../../convex/_generated/api";
+import { useMutation, useQuery } from "../lib/convex";
+import { money } from "../lib/format";
+import ProductForm from "./ProductForm.vue";
+import ProductRow from "./ProductRow.vue";
+
+type Product = {
+  _id: string;
+  name: string;
+  portionType: "gramos" | "unidad";
+  portionSize: number;
+  portionLabel: string;
+  price: number;
+  stock: number;
+  minStock: number;
+  active: boolean;
+};
+
+const emit = defineEmits<{ toast: [message: string] }>();
+
+const all = useQuery(api.products.list, { includeArchived: true });
+const setActive = useMutation(api.products.setActive);
+
+const search = ref("");
+const editing = ref<Product | null>(null);
+
+const products = computed<Product[]>(() => (all.data.value ?? []) as Product[]);
+const active = computed(() => products.value.filter((p) => p.active));
+const archived = computed(() => products.value.filter((p) => !p.active));
+
+const visible = computed(() => {
+  const term = search.value.trim().toLowerCase();
+  if (!term) return active.value;
+  return active.value.filter((p) => p.name.toLowerCase().includes(term));
+});
+
+const scale = computed(() => Math.max(1, ...active.value.map((p) => p.stock)));
+const portions = computed(() => active.value.reduce((n, p) => n + p.stock, 0));
+const value = computed(() => active.value.reduce((n, p) => n + p.stock * p.price, 0));
+const toRestock = computed(() => active.value.filter((p) => p.stock <= p.minStock));
+
+function startEdit(product: Product) {
+  editing.value = product;
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+async function restore(product: Product) {
+  await setActive.run({ productId: product._id as never, active: true });
+  emit("toast", `${product.name} volvió al catálogo.`);
+}
+</script>
+
+<template>
+  <div class="space-y-6">
+    <section class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div v-for="stat in [
+          { label: 'Productos', value: String(active.length), hint: 'en catálogo' },
+          { label: 'Porciones', value: String(portions), hint: 'listas para vender' },
+          { label: 'Valor', value: money(value), hint: 'a precio de venta' },
+          { label: 'Por reponer', value: String(toRestock.length), hint: 'bajo el aviso' },
+        ]" :key="stat.label" class="card px-4 py-3">
+        <p class="label mb-1">{{ stat.label }}</p>
+        <p class="tabular text-2xl leading-none font-semibold text-cacao-900">{{ stat.value }}</p>
+        <p class="mt-1 text-xs text-piel-700">{{ stat.hint }}</p>
+      </div>
+    </section>
+
+    <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <section class="order-2 lg:order-1">
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <h2 class="font-display text-2xl font-bold text-cacao-900">Inventario</h2>
+          <input
+            v-model="search"
+            class="field max-w-56"
+            type="search"
+            placeholder="Buscar producto"
+            aria-label="Buscar producto"
+          />
+        </div>
+
+        <p
+          v-if="toRestock.length"
+          class="mb-3 rounded-xl border border-tostado-500/30 bg-tostado-500/10 px-4 py-3 text-sm text-piel-800"
+        >
+          Hay que reponer: <strong>{{ toRestock.map((p) => p.name).join(", ") }}</strong>.
+        </p>
+
+        <ul v-if="visible.length" class="space-y-3">
+          <ProductRow
+            v-for="product in visible"
+            :key="product._id"
+            :product="product"
+            :scale="scale"
+            @edit="startEdit"
+            @done="emit('toast', $event)"
+          />
+        </ul>
+
+        <p v-else-if="all.loading.value" class="card p-8 text-center text-piel-700">Cargando inventario…</p>
+
+        <div v-else-if="search" class="card p-8 text-center text-piel-700">
+          Ningún producto se llama así. Prueba con otra palabra.
+        </div>
+
+        <div v-else class="card p-8 text-center">
+          <p class="font-display text-lg font-bold text-cacao-900">Todavía no hay productos</p>
+          <p class="mt-1 text-sm text-piel-700">
+            Crea el primero con el formulario de al lado y luego súmale porciones.
+          </p>
+        </div>
+
+        <section v-if="archived.length" class="mt-8">
+          <h3 class="label">Archivados</h3>
+          <ul class="mt-2 space-y-2">
+            <li
+              v-for="product in archived"
+              :key="product._id"
+              class="flex items-center justify-between gap-3 rounded-xl border border-dashed border-cascara-300 px-4 py-2.5 text-sm text-piel-700"
+            >
+              <span>{{ product.name }} · {{ product.portionLabel }}</span>
+              <button class="btn-ghost text-sm" type="button" @click="restore(product)">Restaurar</button>
+            </li>
+          </ul>
+        </section>
+      </section>
+
+      <aside class="order-1 lg:order-2">
+        <div class="lg:sticky lg:top-6">
+          <ProductForm
+            :product="editing"
+            @saved="
+              (name) => {
+                editing = null;
+                emit('toast', `${name} está guardado.`);
+              }
+            "
+            @cancel="editing = null"
+          />
+        </div>
+      </aside>
+    </div>
+  </div>
+</template>

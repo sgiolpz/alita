@@ -1,0 +1,92 @@
+@import "tailwindcss";
+
+@theme {
+  /* Maní tostado con cáscara: de la sal en la cáscara al tueste profundo. */
+  --color-sal: #fffbf3;
+  --color-cascara-50: #fdf7ec;
+  --color-cascara-100: #f7e9d2;
+  --color-cascara-200: #efd9b4;
+  --color-cascara-300: #e3c79a;
+  --color-cascara-400: #d2ac74;
+  --color-tostado-500: #b9853f;
+  --color-tostado-600: #9a6530;
+  --color-piel-700: #7a4726;
+  --color-piel-800: #5a3219;
+  --color-cacao-900: #33200f;
+  --color-cacao-950: #1f1308;
+  --color-brote: #6f8b4e;
+  --color-quemado: #c4532b;
+
+  --font-display: "Bricolage Grotesque", "Trebuchet MS", sans-serif;
+  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--color-cascara-50);
+    color: var(--color-cacao-900);
+    font-family: var(--font-sans);
+    /* Sal gruesa sobre la cáscara. */
+    background-image:
+      radial-gradient(circle at 12% 24%, rgb(255 255 255 / 0.75) 0 1.1px, transparent 1.2px),
+      radial-gradient(circle at 68% 62%, rgb(122 71 38 / 0.09) 0 1.4px, transparent 1.5px),
+      radial-gradient(circle at 39% 86%, rgb(255 255 255 / 0.6) 0 1px, transparent 1.1px);
+    background-size: 140px 140px, 190px 190px, 110px 110px;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-piel-700);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  input,
+  select,
+  textarea,
+  button {
+    font: inherit;
+  }
+}
+
+@layer components {
+  .tabular {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .field {
+    @apply w-full rounded-xl border border-cascara-300 bg-sal px-3 py-2.5 text-cacao-900 shadow-[inset_0_1px_0_rgb(255_255_255/0.8)] placeholder:text-piel-700/40 focus:border-tostado-500 focus:outline-none focus-visible:outline-none;
+  }
+
+  .label {
+    @apply mb-1.5 block text-[0.7rem] font-semibold tracking-[0.14em] text-piel-700 uppercase;
+  }
+
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-piel-700 px-4 py-2.5 font-semibold text-cascara-50 transition hover:bg-piel-800 active:translate-y-px disabled:cursor-not-allowed disabled:bg-cascara-300 disabled:text-piel-700/50;
+  }
+
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-cascara-300 bg-sal px-3 py-2 font-medium text-piel-800 transition hover:border-tostado-500 hover:bg-cascara-100 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-45;
+  }
+
+  .card {
+    @apply rounded-2xl border border-cascara-200 bg-sal shadow-[0_1px_0_rgb(255_255_255/0.9)_inset,0_10px_30px_-24px_rgb(51_32_15/0.6)];
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
