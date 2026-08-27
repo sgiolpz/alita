@@ -87,10 +87,17 @@ export const signOut = mutation({
   },
 });
 
-/** Crea los usuarios que faltan. Se corre a mano: `npx convex run auth:seed`. */
+/**
+ * Crea los usuarios que faltan, con la contraseña que se le pase. Se corre a mano y la
+ * contraseña llega como argumento a propósito: así no queda escrita en el repositorio.
+ *
+ *     npx convex run auth:seed '{"password":"…"}'
+ */
 export const seed = action({
-  args: {},
-  handler: async (ctx): Promise<string[]> => {
+  args: { password: v.string() },
+  handler: async (ctx, { password }): Promise<string[]> => {
+    if (password.length < 4) throw new ConvexError("La contraseña es demasiado corta.");
+
     const nuevos: string[] = [];
 
     for (const { username, name } of [
@@ -101,7 +108,7 @@ export const seed = action({
       if (existe) continue;
 
       const salt = azarHex(16);
-      const hash = await derivar("alita", salt);
+      const hash = await derivar(password, salt);
       await ctx.runMutation(internal.auth.crearUsuario, { username, name, salt, hash });
       nuevos.push(username);
     }

@@ -68,15 +68,16 @@ derivación PBKDF2-SHA256 con 120.000 iteraciones y una sal distinta por usuario
 token de sesión que dura un mes, se guarda en el navegador y viaja en **cada** consulta y mutación;
 `requireUser` lo valida antes de tocar la base, así que sin sesión no se lee ni se escribe nada.
 
-Los usuarios se crean con una función que se corre a mano, una vez por deployment:
+Los usuarios se crean con una función que se corre a mano, una vez por deployment. La contraseña va
+como argumento y no está escrita en ningún archivo del repositorio:
 
 ```bash
-npx convex run auth:seed          # desarrollo
-npx convex run auth:seed --prod   # producción
+npx convex run auth:seed '{"password":"…"}'          # desarrollo
+npx convex run auth:seed '{"password":"…"}' --prod   # producción
 ```
 
-Crea `sergio` e `ivanna` si no existen, ambos con la contraseña `alita`. Para cambiarla hay que
-volver a generar el hash; todavía no hay pantalla para eso.
+Crea `sergio` e `ivanna` si no existen, ambos con esa contraseña, y deja intactos los que ya estén.
+Para cambiarle la contraseña a alguien que ya existe todavía no hay herramienta.
 
 ## Fiado
 
