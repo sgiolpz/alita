@@ -1,14 +1,17 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { portionType } from "./schema";
+import { requireUser } from "./auth";
 
 function portionLabel(type: "gramos" | "unidad", size: number) {
   return type === "gramos" ? `${size} g` : size === 1 ? "1 unidad" : `${size} unidades`;
 }
 
 export const list = query({
-  args: { includeArchived: v.optional(v.boolean()) },
-  handler: async (ctx, { includeArchived }) => {
+  args: { token: v.string(), includeArchived: v.optional(v.boolean()) },
+  handler: async (ctx, { token, includeArchived }) => {
+    await requireUser(ctx, token);
+
     const products = includeArchived
       ? await ctx.db.query("products").collect()
       : await ctx.db.query("products").withIndex("by_active", (q) => q.eq("active", true)).collect();
@@ -21,6 +24,7 @@ export const list = query({
 
 export const create = mutation({
   args: {
+    token: v.string(),
     name: v.string(),
     portionType,
     portionSize: v.number(),
@@ -29,6 +33,8 @@ export const create = mutation({
     minStock: v.number(),
   },
   handler: async (ctx, args) => {
+    await requireUser(ctx, args.token);
+
     const name = args.name.trim();
     if (!name) throw new ConvexError("El producto necesita un nombre.");
     if (args.portionSize <= 0) throw new ConvexError("La porción debe ser mayor que cero.");
@@ -64,6 +70,7 @@ export const create = mutation({
 
 export const update = mutation({
   args: {
+    token: v.string(),
     productId: v.id("products"),
     name: v.string(),
     portionType,
@@ -71,7 +78,9 @@ export const update = mutation({
     price: v.number(),
     minStock: v.number(),
   },
-  handler: async (ctx, { productId, ...fields }) => {
+  handler: async (ctx, { token, productId, ...fields }) => {
+    await requireUser(ctx, token);
+
     const product = await ctx.db.get(productId);
     if (!product) throw new ConvexError("Ese producto ya no existe.");
     const name = fields.name.trim();
@@ -84,8 +93,15 @@ export const update = mutation({
 
 // Suma porciones al inventario: una tanda nueva que llegó al depósito.
 export const addStock = mutation({
-  args: { productId: v.id("products"), quantity: v.number(), note: v.optional(v.string()) },
-  handler: async (ctx, { productId, quantity, note }) => {
+  args: {
+    token: v.string(),
+    productId: v.id("products"),
+    quantity: v.number(),
+    note: v.optional(v.string()),
+  },
+  handler: async (ctx, { token, productId, quantity, note }) => {
+    await requireUser(ctx, token);
+
     if (quantity <= 0) throw new ConvexError("Ingresa una cantidad mayor que cero.");
     const product = await ctx.db.get(productId);
     if (!product) throw new ConvexError("Ese producto ya no existe.");
@@ -106,8 +122,15 @@ export const addStock = mutation({
 
 // Deja el stock en el número contado a mano: corrige mermas y errores.
 export const setStock = mutation({
-  args: { productId: v.id("products"), stock: v.number(), note: v.optional(v.string()) },
-  handler: async (ctx, { productId, stock, note }) => {
+  args: {
+    token: v.string(),
+    productId: v.id("products"),
+    stock: v.number(),
+    note: v.optional(v.string()),
+  },
+  handler: async (ctx, { token, productId, stock, note }) => {
+    await requireUser(ctx, token);
+
     if (stock < 0) throw new ConvexError("El stock no puede ser negativo.");
     const product = await ctx.db.get(productId);
     if (!product) throw new ConvexError("Ese producto ya no existe.");
@@ -129,8 +152,10 @@ export const setStock = mutation({
 });
 
 export const setActive = mutation({
-  args: { productId: v.id("products"), active: v.boolean() },
-  handler: async (ctx, { productId, active }) => {
+  args: { token: v.string(), productId: v.id("products"), active: v.boolean() },
+  handler: async (ctx, { token, productId, active }) => {
+    await requireUser(ctx, token);
+
     const product = await ctx.db.get(productId);
     if (!product) throw new ConvexError("Ese producto ya no existe.");
     await ctx.db.patch(productId, { active });
@@ -138,11 +163,14 @@ export const setActive = mutation({
 });
 
 export const moves = query({
-  args: { productId: v.id("products"), limit: v.optional(v.number()) },
-  handler: async (ctx, { productId, limit }) =>
-    await ctx.db
+  args: { token: v.string(), productId: v.id("products"), limit: v.optional(v.number()) },
+  handler: async (ctx, { token, productId, limit }) => {
+    await requireUser(ctx, token);
+
+    return await ctx.db
       .query("stockMoves")
       .withIndex("by_product", (q) => q.eq("productId", productId))
       .order("desc")
-      .take(limit ?? 20),
+      .take(limit ?? 20);
+  },
 });

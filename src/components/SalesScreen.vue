@@ -2,7 +2,8 @@
 import { computed, ref } from "vue";
 import { api } from "../../convex/_generated/api";
 import { useMutation, useQuery } from "../lib/convex";
-import { dayRange, money, time } from "../lib/format";
+import { dayLabel, money, time } from "../lib/format";
+import CustomerField from "./CustomerField.vue";
 
 type Product = {
   _id: string;
@@ -16,27 +17,40 @@ type Product = {
 const emit = defineEmits<{ toast: [message: string] }>();
 
 const products = useQuery(api.products.list, {});
-const today = useQuery(api.sales.listRange, dayRange());
+// El desfase del navegador decide dónde corta cada día para quien está vendiendo.
+const historial = useQuery(api.sales.recentDays, {
+  days: 2,
+  tzOffsetMinutes: new Date().getTimezoneOffset(),
+});
 const registerSale = useMutation(api.sales.create);
 const removeSale = useMutation(api.sales.remove);
+const setPaid = useMutation(api.sales.setPaid);
 
 const search = ref("");
 const cart = ref<Record<string, number>>({});
 const customer = ref("");
-const note = ref("");
+
+// Anotar un cliente es dejar la venta fiada: se la lleva ahora y paga después.
+const esFiado = computed(() => customer.value.trim().length > 0);
 
 type Sale = {
   _id: string;
   createdAt: number;
   total: number;
   customer?: string;
-  note?: string;
+  paidAt?: number;
   items: { name: string; quantity: number }[];
 };
 
-const summary = computed(
-  () => today.data.value as { sales: Sale[]; total: number; portions: number } | undefined,
-);
+type Jornada = {
+  day: string;
+  sales: Sale[];
+  total: number;
+  portions: number;
+  fiado: number;
+};
+
+const jornadas = computed<Jornada[]>(() => (historial.data.value as Jornada[] | undefined) ?? []);
 
 const catalog = computed<Product[]>(() => (products.data.value ?? []) as Product[]);
 const visible = computed(() => {
@@ -77,19 +91,28 @@ function setQuantity(product: Product, quantity: number) {
 function clear() {
   cart.value = {};
   customer.value = "";
-  note.value = "";
 }
 
 async function confirm() {
+  const nombre = customer.value.trim();
   const result = await registerSale.run({
     items: lines.value.map((line) => ({ productId: line.product._id as never, quantity: line.quantity })),
-    customer: customer.value || undefined,
-    note: note.value || undefined,
+    customer: nombre || undefined,
   });
   if (result) {
-    emit("toast", "Venta registrada por " + money(result.total) + ".");
+    emit(
+      "toast",
+      nombre
+        ? "Fiado anotado a " + nombre + " por " + money(result.total) + "."
+        : "Venta registrada por " + money(result.total) + ".",
+    );
     clear();
   }
+}
+
+async function cobrar(sale: Sale) {
+  const done = await setPaid.run({ saleId: sale._id as never, paid: true });
+  if (done !== undefined) emit("toast", (sale.customer ?? "El cliente") + " pagó " + money(sale.total) + ".");
 }
 
 async function cancelSale(saleId: string) {
@@ -99,215 +122,251 @@ async function cancelSale(saleId: string) {
 </script>
 
 <template>
-  <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
-    <div class="space-y-6">
-      <section>
-        <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <h2 class="font-display text-2xl font-bold text-cacao-900">Registrar venta</h2>
-          <input
-            v-model="search"
-            class="field max-w-56"
-            type="search"
-            placeholder="Buscar producto"
-            aria-label="Buscar producto"
-          />
-        </div>
+  <div class="space-y-8">
+    <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div class="space-y-6">
+        <section>
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <h2 class="font-display text-2xl font-bold text-cacao-900">Registrar venta</h2>
+            <input
+              v-model="search"
+              class="field max-w-56"
+              type="search"
+              placeholder="Buscar producto"
+              aria-label="Buscar producto"
+            />
+          </div>
 
-        <ul v-if="visible.length" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          <li v-for="product in visible" :key="product._id">
-            <button
-              type="button"
-              class="card w-full p-4 text-left transition hover:border-tostado-500 disabled:cursor-not-allowed disabled:opacity-55"
-              :disabled="product.stock <= 0"
-              @click="add(product)"
-            >
-              <div class="flex items-start justify-between gap-2">
-                <h3 class="font-display leading-tight font-bold text-cacao-900">{{ product.name }}</h3>
-                <span
-                  v-if="cart[product._id]"
-                  class="tabular rounded-full bg-piel-700 px-2 py-0.5 text-sm font-semibold text-cascara-50"
-                >
-                  {{ cart[product._id] }}
-                </span>
-              </div>
-              <p class="mt-1 text-sm text-piel-700">{{ product.portionLabel }}</p>
-              <div class="mt-3 flex items-end justify-between">
-                <span class="tabular text-xl font-semibold text-piel-800">{{ money(product.price) }}</span>
-                <span
-                  class="tabular text-xs"
-                  :class="
-                    product.stock <= 0
-                      ? 'text-quemado'
-                      : product.stock <= product.minStock
-                        ? 'text-tostado-600'
-                        : 'text-piel-700/70'
-                  "
-                >
-                  {{ product.stock <= 0 ? "Agotado" : "Quedan " + product.stock }}
-                </span>
-              </div>
-            </button>
-          </li>
-        </ul>
+          <ul v-if="visible.length" class="grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-4">
+            <li v-for="product in visible" :key="product._id">
+              <button
+                type="button"
+                class="card flex h-full w-full flex-col rounded-xl p-3 text-left transition hover:border-tostado-500 disabled:cursor-not-allowed disabled:opacity-55"
+                :disabled="product.stock <= 0"
+                @click="add(product)"
+              >
+                <div class="flex items-start gap-1.5">
+                  <h3 class="font-display min-w-0 flex-1 text-sm leading-snug font-bold text-cacao-900">
+                    {{ product.name }}
+                    <span class="font-sans ml-0.5 text-xs font-medium whitespace-nowrap text-piel-700">
+                      {{ product.portionLabel }}
+                    </span>
+                  </h3>
+                  <span
+                    v-if="cart[product._id]"
+                    class="tabular shrink-0 rounded-full bg-piel-700 px-1.5 py-0.5 text-xs font-semibold text-arena-50"
+                  >
+                    {{ cart[product._id] }}
+                  </span>
+                </div>
+                <div class="mt-auto flex items-baseline justify-between gap-2 pt-2.5">
+                  <span class="tabular text-base leading-none font-semibold text-piel-800">
+                    {{ money(product.price) }}
+                  </span>
+                  <span
+                    class="tabular text-[0.7rem] leading-none"
+                    :class="
+                      product.stock <= 0
+                        ? 'text-quemado'
+                        : product.stock <= product.minStock
+                          ? 'text-tostado-600'
+                          : 'text-piel-700/70'
+                    "
+                  >
+                    {{ product.stock <= 0 ? "Agotado" : "Quedan " + product.stock }}
+                  </span>
+                </div>
+              </button>
+            </li>
+          </ul>
 
-        <p v-else-if="products.loading.value" class="card p-8 text-center text-piel-700">
-          Cargando productos…
-        </p>
-
-        <div v-else class="card p-8 text-center">
-          <p class="font-display text-lg font-bold text-cacao-900">No hay nada que vender todavía</p>
-          <p class="mt-1 text-sm text-piel-700">
-            Crea productos en Inventario y aparecerán aquí listos para cobrar.
+          <p v-else-if="products.loading.value" class="card p-8 text-center text-piel-700">
+            Cargando productos…
           </p>
-        </div>
-      </section>
 
-      <section>
-        <div class="mb-3 flex flex-wrap items-baseline justify-between gap-3">
-          <h2 class="font-display text-2xl font-bold text-cacao-900">Ventas de hoy</h2>
-          <p class="text-sm text-piel-700">
-            <span class="tabular font-semibold text-cacao-900">{{ money(summary?.total ?? 0) }}</span>
-            en {{ summary?.sales.length ?? 0 }} {{ summary?.sales.length === 1 ? "venta" : "ventas" }} ·
-            <span class="tabular">{{ summary?.portions ?? 0 }}</span> porciones
+          <div v-else class="card p-8 text-center">
+            <p class="font-display text-lg font-bold text-cacao-900">No hay nada que vender todavía</p>
+            <p class="mt-1 text-sm text-piel-700">
+              Crea productos en Inventario y aparecerán aquí listos para cobrar.
+            </p>
+          </div>
+        </section>
+
+      </div>
+
+      <aside class="lg:sticky lg:top-6 lg:self-start">
+        <div class="card overflow-hidden">
+          <div class="flex items-baseline justify-between border-b border-arena-200 px-5 py-4">
+            <h2 class="font-display text-xl font-bold text-cacao-900">Esta venta</h2>
+            <span class="tabular text-sm text-piel-700">{{ count }} porciones</span>
+          </div>
+
+          <ul v-if="lines.length" class="divide-y divide-arena-100">
+            <li v-for="line in lines" :key="line.product._id" class="flex items-center gap-3 px-5 py-3">
+              <div class="min-w-0 flex-1">
+                <p class="truncate font-medium text-cacao-900">{{ line.product.name }}</p>
+                <p class="tabular text-xs text-piel-700">
+                  {{ line.product.portionLabel }} · {{ money(line.product.price) }}
+                </p>
+              </div>
+              <div class="flex items-center gap-1">
+                <button
+                  class="h-8 w-8 rounded-lg border border-arena-300 text-piel-800 transition hover:bg-arena-100"
+                  type="button"
+                  :aria-label="'Quitar una porción de ' + line.product.name"
+                  @click="setQuantity(line.product, line.quantity - 1)"
+                >
+                  −
+                </button>
+                <input
+                  class="tabular h-8 w-11 rounded-lg border border-arena-300 bg-hueso text-center"
+                  type="number"
+                  min="0"
+                  :max="line.product.stock"
+                  :value="line.quantity"
+                  :aria-label="'Porciones de ' + line.product.name"
+                  @change="setQuantity(line.product, Number(($event.target as HTMLInputElement).value))"
+                />
+                <button
+                  class="h-8 w-8 rounded-lg border border-arena-300 text-piel-800 transition hover:bg-arena-100 disabled:opacity-40"
+                  type="button"
+                  :disabled="line.quantity >= line.product.stock"
+                  :aria-label="'Agregar una porción de ' + line.product.name"
+                  @click="setQuantity(line.product, line.quantity + 1)"
+                >
+                  +
+                </button>
+              </div>
+              <span class="tabular w-20 text-right font-semibold text-piel-800">{{ money(line.subtotal) }}</span>
+            </li>
+          </ul>
+
+          <p v-else class="px-5 py-8 text-center text-sm text-piel-700">
+            Toca un producto para agregarlo a la venta.
           </p>
-        </div>
 
-        <ul v-if="summary?.sales.length" class="space-y-2">
-          <li
-            v-for="sale in summary.sales"
-            :key="sale._id"
-            class="card flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3"
-          >
-            <span class="tabular text-sm text-piel-700">{{ time(sale.createdAt) }}</span>
-            <div class="min-w-0 flex-1">
-              <p class="truncate text-sm text-cacao-900">
-                {{ sale.items.map((i) => i.quantity + "× " + i.name).join(" · ") }}
-              </p>
-              <p v-if="sale.customer || sale.note" class="truncate text-xs text-piel-700">
-                {{ [sale.customer, sale.note].filter(Boolean).join(" — ") }}
-              </p>
+          <!-- Una huella separa lo vendido del total. -->
+          <div class="flex items-center gap-2 px-5 text-arena-300" aria-hidden="true">
+            <span class="h-px flex-1 bg-current"></span>
+            <svg viewBox="0 0 24 22" class="h-4 w-4" fill="currentColor">
+              <ellipse cx="5" cy="7.4" rx="2.4" ry="3.1" />
+              <ellipse cx="10" cy="4.6" rx="2.5" ry="3.3" />
+              <ellipse cx="15.4" cy="4.8" rx="2.5" ry="3.3" />
+              <ellipse cx="20.2" cy="8" rx="2.3" ry="2.9" />
+              <path d="M12.6 10.4c4 0 7.2 3 7.2 6.1 0 2.5-2.6 3.6-7.2 3.6s-7.2-1.1-7.2-3.6c0-3.1 3.2-6.1 7.2-6.1Z" />
+            </svg>
+            <span class="h-px flex-1 bg-current"></span>
+          </div>
+
+          <div class="space-y-3 px-5 pt-4 pb-5">
+            <CustomerField v-model="customer" />
+
+            <div class="flex items-baseline justify-between pt-1">
+              <span class="label mb-0">Total</span>
+              <span class="tabular font-display text-3xl font-bold text-cacao-900">{{ money(total) }}</span>
             </div>
-            <span class="tabular font-semibold text-piel-800">{{ money(sale.total) }}</span>
-            <button
-              class="text-sm font-medium text-piel-700 underline-offset-4 hover:text-quemado hover:underline"
-              type="button"
-              @click="cancelSale(sale._id)"
-            >
-              Anular
-            </button>
-          </li>
-        </ul>
 
-        <p v-else class="card px-4 py-6 text-center text-sm text-piel-700">
-          Ninguna venta todavía hoy. La primera aparece aquí apenas la registres.
-        </p>
-      </section>
+            <p v-if="registerSale.error.value" class="text-sm text-quemado">{{ registerSale.error.value }}</p>
+
+            <button
+              class="btn-primary w-full py-3 text-lg"
+              type="button"
+              :disabled="!lines.length || registerSale.pending.value"
+              @click="confirm"
+            >
+              {{
+                registerSale.pending.value
+                  ? "Registrando…"
+                  : esFiado
+                    ? "Registrar fiado"
+                    : "Registrar venta"
+              }}
+            </button>
+            <button
+              v-if="lines.length"
+              class="w-full text-sm text-piel-700 underline-offset-4 hover:underline"
+              type="button"
+              @click="clear"
+            >
+              Vaciar la venta
+            </button>
+          </div>
+        </div>
+      </aside>
     </div>
 
-    <aside class="lg:sticky lg:top-6 lg:self-start">
-      <div class="card overflow-hidden">
-        <div class="flex items-baseline justify-between border-b border-cascara-200 px-5 py-4">
-          <h2 class="font-display text-xl font-bold text-cacao-900">Esta venta</h2>
-          <span class="tabular text-sm text-piel-700">{{ count }} porciones</span>
-        </div>
+    <section>
+      <h2 class="font-display mb-4 text-2xl font-bold text-cacao-900">Historial de ventas</h2>
 
-        <ul v-if="lines.length" class="divide-y divide-cascara-100">
-          <li v-for="line in lines" :key="line.product._id" class="flex items-center gap-3 px-5 py-3">
-            <div class="min-w-0 flex-1">
-              <p class="truncate font-medium text-cacao-900">{{ line.product.name }}</p>
-              <p class="tabular text-xs text-piel-700">
-                {{ line.product.portionLabel }} · {{ money(line.product.price) }}
-              </p>
-            </div>
-            <div class="flex items-center gap-1">
+      <div v-if="jornadas.length" class="space-y-6">
+        <div v-for="jornada in jornadas" :key="jornada.day">
+          <div class="mb-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <h3 class="font-display text-lg font-bold text-cacao-900 first-letter:uppercase">
+              {{ dayLabel(jornada.day) }}
+            </h3>
+            <p class="text-sm text-piel-700">
+              <span class="tabular font-semibold text-cacao-900">{{ money(jornada.total) }}</span>
+              en {{ jornada.sales.length }}
+              {{ jornada.sales.length === 1 ? "venta" : "ventas" }} ·
+              <span class="tabular">{{ jornada.portions }}</span> porciones
+              <template v-if="jornada.fiado > 0">
+                · <span class="tabular text-tostado-600">{{ money(jornada.fiado) }}</span> fiado
+              </template>
+            </p>
+          </div>
+
+          <ul class="space-y-2">
+            <li
+              v-for="sale in jornada.sales"
+              :key="sale._id"
+              class="card flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3"
+            >
+              <span class="tabular text-sm text-piel-700">{{ time(sale.createdAt) }}</span>
+              <div class="min-w-0 flex-1">
+                <p class="truncate text-sm text-cacao-900">
+                  {{ sale.items.map((i) => i.quantity + "× " + i.name).join(" · ") }}
+                </p>
+                <p
+                  v-if="sale.customer"
+                  class="truncate text-xs"
+                  :class="sale.paidAt ? 'text-brote' : 'text-tostado-600'"
+                >
+                  <span class="font-semibold">{{ sale.paidAt ? "Pagó" : "Fiado a" }}</span>
+                  {{ sale.customer }}
+                </p>
+              </div>
+              <span class="tabular font-semibold text-piel-800">{{ money(sale.total) }}</span>
               <button
-                class="h-8 w-8 rounded-lg border border-cascara-300 text-piel-800 transition hover:bg-cascara-100"
+                v-if="sale.customer && !sale.paidAt"
+                class="text-sm font-medium text-tostado-600 underline-offset-4 hover:text-brote hover:underline"
                 type="button"
-                :aria-label="'Quitar una porción de ' + line.product.name"
-                @click="setQuantity(line.product, line.quantity - 1)"
+                :disabled="setPaid.pending.value"
+                @click="cobrar(sale)"
               >
-                −
+                Cobrar
               </button>
-              <input
-                class="tabular h-8 w-11 rounded-lg border border-cascara-300 bg-sal text-center"
-                type="number"
-                min="0"
-                :max="line.product.stock"
-                :value="line.quantity"
-                :aria-label="'Porciones de ' + line.product.name"
-                @change="setQuantity(line.product, Number(($event.target as HTMLInputElement).value))"
-              />
               <button
-                class="h-8 w-8 rounded-lg border border-cascara-300 text-piel-800 transition hover:bg-cascara-100 disabled:opacity-40"
+                class="text-sm font-medium text-piel-700 underline-offset-4 hover:text-quemado hover:underline"
                 type="button"
-                :disabled="line.quantity >= line.product.stock"
-                :aria-label="'Agregar una porción de ' + line.product.name"
-                @click="setQuantity(line.product, line.quantity + 1)"
+                @click="cancelSale(sale._id)"
               >
-                +
+                Anular
               </button>
-            </div>
-            <span class="tabular w-20 text-right font-semibold text-piel-800">{{ money(line.subtotal) }}</span>
-          </li>
-        </ul>
-
-        <p v-else class="px-5 py-8 text-center text-sm text-piel-700">
-          Toca un producto para agregarlo a la venta.
-        </p>
-
-        <!-- La cintura de la cáscara separa lo vendido del total. -->
-        <div class="flex items-center gap-2 px-5 text-cascara-300" aria-hidden="true">
-          <span class="h-px flex-1 bg-current"></span>
-          <svg viewBox="0 0 100 52" class="h-3 w-6">
-            <path
-              d="M6 26C6 12 20 4 32 8c8 3 12 8 18 8s10-5 18-8c12-4 26 4 26 18s-14 22-26 18c-8-3-12-8-18-8s-10 5-18 8C20 48 6 40 6 26Z"
-              fill="currentColor"
-            />
-          </svg>
-          <span class="h-px flex-1 bg-current"></span>
-        </div>
-
-        <div class="space-y-3 px-5 pt-4 pb-5">
-          <div>
-            <label class="label" for="sale-customer">Cliente (opcional)</label>
-            <input id="sale-customer" v-model="customer" class="field" placeholder="Nombre o apodo" />
-          </div>
-          <div>
-            <label class="label" for="sale-note">Nota (opcional)</label>
-            <textarea
-              id="sale-note"
-              v-model="note"
-              class="field resize-none"
-              rows="2"
-              placeholder="Paga el viernes, pedido para la feria…"
-            ></textarea>
-          </div>
-
-          <div class="flex items-baseline justify-between pt-1">
-            <span class="label mb-0">Total</span>
-            <span class="tabular font-display text-3xl font-bold text-cacao-900">{{ money(total) }}</span>
-          </div>
-
-          <p v-if="registerSale.error.value" class="text-sm text-quemado">{{ registerSale.error.value }}</p>
-
-          <button
-            class="btn-primary w-full py-3 text-lg"
-            type="button"
-            :disabled="!lines.length || registerSale.pending.value"
-            @click="confirm"
-          >
-            {{ registerSale.pending.value ? "Registrando…" : "Registrar venta" }}
-          </button>
-          <button
-            v-if="lines.length"
-            class="w-full text-sm text-piel-700 underline-offset-4 hover:underline"
-            type="button"
-            @click="clear"
-          >
-            Vaciar la venta
-          </button>
+            </li>
+          </ul>
         </div>
       </div>
-    </aside>
+
+      <p
+        v-else-if="historial.loading.value"
+        class="card px-4 py-6 text-center text-sm text-piel-700"
+      >
+        Cargando el historial…
+      </p>
+
+      <p v-else class="card px-4 py-6 text-center text-sm text-piel-700">
+        Todavía no hay ventas registradas. La primera aparece aquí apenas la registres.
+      </p>
+    </section>
   </div>
 </template>

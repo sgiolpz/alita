@@ -117,7 +117,7 @@ async function restore(product: Product) {
             <li
               v-for="product in archived"
               :key="product._id"
-              class="flex items-center justify-between gap-3 rounded-xl border border-dashed border-cascara-300 px-4 py-2.5 text-sm text-piel-700"
+              class="flex items-center justify-between gap-3 rounded-xl border border-dashed border-arena-300 px-4 py-2.5 text-sm text-piel-700"
             >
               <span>{{ product.name }} · {{ product.portionLabel }}</span>
               <button class="btn-ghost text-sm" type="button" @click="restore(product)">Restaurar</button>

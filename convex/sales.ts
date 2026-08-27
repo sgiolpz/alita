@@ -1,13 +1,17 @@
 import { ConvexError, v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import type { Doc } from "./_generated/dataModel";
+import { mutation, query, type MutationCtx } from "./_generated/server";
+import { requireUser } from "./auth";
 
 export const create = mutation({
   args: {
+    token: v.string(),
     items: v.array(v.object({ productId: v.id("products"), quantity: v.number() })),
     customer: v.optional(v.string()),
-    note: v.optional(v.string()),
   },
-  handler: async (ctx, { items, customer, note }) => {
+  handler: async (ctx, { token, items, customer }) => {
+    await requireUser(ctx, token);
+
     if (items.length === 0) throw new ConvexError("Agrega al menos un producto a la venta.");
 
     // Junta las cantidades repetidas para no descontar el mismo producto dos veces.
@@ -52,13 +56,17 @@ export const create = mutation({
 
     const now = Date.now();
     const total = lines.reduce((sum, l) => sum + l.line.subtotal, 0);
+    const nombre = customer?.trim() || undefined;
     const saleId = await ctx.db.insert("sales", {
       items: lines.map((l) => l.line),
       total,
-      customer: customer?.trim() || undefined,
-      note: note?.trim() || undefined,
+      customer: nombre,
+      // Al contado se paga en el acto; el fiado queda sin fecha hasta que salden.
+      paidAt: nombre ? undefined : now,
       createdAt: now,
     });
+
+    if (nombre) await recordarCliente(ctx, nombre, now);
 
     for (const { productId, product, line } of lines) {
       const stockAfter = product.stock - line.quantity;
@@ -77,30 +85,136 @@ export const create = mutation({
   },
 });
 
-// Ventas de un rango horario, calculado en el navegador para respetar la hora local.
-export const listRange = query({
-  args: { since: v.number(), until: v.number() },
-  handler: async (ctx, { since, until }) => {
-    const sales = await ctx.db
+/**
+ * Los últimos días **que tuvieron ventas**, del más reciente al más antiguo. Si ayer no se
+ * vendió nada, ayer no aparece: se sigue hacia atrás hasta juntar los días pedidos.
+ *
+ * Recorre el índice de a poco y corta apenas completa los días, así que no lee el historial
+ * entero. El día se calcula con el desfase horario del navegador, para que "hoy" sea el de
+ * quien está mirando y no el del servidor.
+ */
+export const recentDays = query({
+  args: { token: v.string(), days: v.number(), tzOffsetMinutes: v.number() },
+  handler: async (ctx, { token, days, tzOffsetMinutes }) => {
+    await requireUser(ctx, token);
+
+    const jornadas: {
+      day: string;
+      sales: Doc<"sales">[];
+      total: number;
+      portions: number;
+      fiado: number;
+    }[] = [];
+
+    for await (const sale of ctx.db.query("sales").withIndex("by_createdAt").order("desc")) {
+      const day = diaLocal(sale.createdAt, tzOffsetMinutes);
+      let jornada = jornadas.at(-1);
+
+      if (jornada?.day !== day) {
+        if (jornadas.length >= days) break;
+        jornada = { day, sales: [], total: 0, portions: 0, fiado: 0 };
+        jornadas.push(jornada);
+      }
+
+      jornada.sales.push(sale);
+      jornada.total += sale.total;
+      jornada.portions += sale.items.reduce((n, i) => n + i.quantity, 0);
+      if (sale.customer && !sale.paidAt) jornada.fiado += sale.total;
+    }
+
+    return jornadas;
+  },
+});
+
+/** La fecha (AAAA-MM-DD) en la que cayó ese instante para quien está mirando. */
+function diaLocal(ms: number, tzOffsetMinutes: number) {
+  return new Date(ms - tzOffsetMinutes * 60_000).toISOString().slice(0, 10);
+}
+
+/** Deja el nombre listo para la próxima vez que esa persona pida fiado. */
+async function recordarCliente(ctx: MutationCtx, nombre: string, cuando: number) {
+  const key = nombre.toLocaleLowerCase("es");
+  const existente = await ctx.db
+    .query("customers")
+    .withIndex("by_key", (q) => q.eq("key", key))
+    .unique();
+
+  if (existente) {
+    await ctx.db.patch(existente._id, {
+      name: nombre,
+      lastSaleAt: cuando,
+      sales: existente.sales + 1,
+    });
+  } else {
+    await ctx.db.insert("customers", { name: nombre, key, lastSaleAt: cuando, sales: 1 });
+  }
+}
+
+export const setPaid = mutation({
+  args: { token: v.string(), saleId: v.id("sales"), paid: v.boolean() },
+  handler: async (ctx, { token, saleId, paid }) => {
+    await requireUser(ctx, token);
+
+    const sale = await ctx.db.get(saleId);
+    if (!sale) throw new ConvexError("Esa venta ya no existe.");
+    if (!sale.customer) throw new ConvexError("Esa venta ya se había pagado al contado.");
+    await ctx.db.patch(saleId, { paidAt: paid ? Date.now() : undefined });
+  },
+});
+
+// Todo lo que está por cobrar, juntado por persona.
+export const debts = query({
+  args: { token: v.string() },
+  handler: async (ctx, { token }) => {
+    await requireUser(ctx, token);
+
+    const pendientes = await ctx.db
       .query("sales")
-      .withIndex("by_createdAt", (q) => q.gte("createdAt", since).lt("createdAt", until))
-      .order("desc")
+      .withIndex("by_paidAt", (q) => q.eq("paidAt", undefined))
       .collect();
 
+    const porCliente = new Map<
+      string,
+      { customer: string; total: number; since: number; sales: typeof pendientes }
+    >();
+
+    for (const sale of pendientes) {
+      const nombre = sale.customer?.trim();
+      if (!nombre) continue;
+      // "doña marta" y "Doña Marta" son la misma persona.
+      const clave = nombre.toLocaleLowerCase("es");
+      const actual = porCliente.get(clave);
+      if (actual) {
+        actual.total += sale.total;
+        actual.since = Math.min(actual.since, sale.createdAt);
+        actual.sales.push(sale);
+      } else {
+        porCliente.set(clave, {
+          customer: nombre,
+          total: sale.total,
+          since: sale.createdAt,
+          sales: [sale],
+        });
+      }
+    }
+
+    const clientes = [...porCliente.values()]
+      .map((c) => ({ ...c, sales: c.sales.sort((a, b) => b.createdAt - a.createdAt) }))
+      .sort((a, b) => b.total - a.total);
+
     return {
-      sales,
-      total: sales.reduce((sum, s) => sum + s.total, 0),
-      portions: sales.reduce(
-        (sum, s) => sum + s.items.reduce((n, i) => n + i.quantity, 0),
-        0,
-      ),
+      clientes,
+      total: clientes.reduce((sum, c) => sum + c.total, 0),
+      oldest: clientes.length ? Math.min(...clientes.map((c) => c.since)) : null,
     };
   },
 });
 
 export const remove = mutation({
-  args: { saleId: v.id("sales") },
-  handler: async (ctx, { saleId }) => {
+  args: { token: v.string(), saleId: v.id("sales") },
+  handler: async (ctx, { token, saleId }) => {
+    await requireUser(ctx, token);
+
     const sale = await ctx.db.get(saleId);
     if (!sale) throw new ConvexError("Esa venta ya no existe.");
 

@@ -3,7 +3,7 @@ import { computed, ref } from "vue";
 import { api } from "../../convex/_generated/api";
 import { useMutation } from "../lib/convex";
 import { money } from "../lib/format";
-import ShellGauge from "./ShellGauge.vue";
+import StockGauge from "./StockGauge.vue";
 
 type Product = {
   _id: string;
@@ -75,8 +75,8 @@ async function archive() {
 <template>
   <li class="card overflow-hidden">
     <div class="flex items-start gap-4 p-4">
-      <div class="w-20 shrink-0 sm:w-24">
-        <ShellGauge :stock="product.stock" :min-stock="product.minStock" :scale="scale" />
+      <div class="w-14 shrink-0 sm:w-16">
+        <StockGauge :stock="product.stock" :min-stock="product.minStock" :scale="scale" />
         <p class="mt-1 text-center">
           <span class="tabular text-lg leading-none font-semibold text-cacao-900">{{ product.stock }}</span>
           <span class="ml-1 text-xs text-piel-700">porc.</span>
@@ -111,7 +111,7 @@ async function archive() {
       </p>
     </div>
 
-    <div v-if="panel !== 'none'" class="border-t border-cascara-200 bg-cascara-50 p-4">
+    <div v-if="panel !== 'none'" class="border-t border-arena-200 bg-arena-50 p-4">
       <div class="flex flex-wrap items-end gap-3">
         <div class="w-32">
           <label class="label" :for="`qty-${product._id}`">

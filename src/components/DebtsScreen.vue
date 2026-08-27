@@ -1,0 +1,144 @@
+<script setup lang="ts">
+import { computed, ref } from "vue";
+import { api } from "../../convex/_generated/api";
+import { useMutation, useQuery } from "../lib/convex";
+import { daysAgo, money, shortDate } from "../lib/format";
+
+type Sale = {
+  _id: string;
+  createdAt: number;
+  total: number;
+  customer?: string;
+  items: { name: string; quantity: number }[];
+};
+
+type Cliente = { customer: string; total: number; since: number; sales: Sale[] };
+
+const emit = defineEmits<{ toast: [message: string] }>();
+
+const debts = useQuery(api.sales.debts, {});
+const setPaid = useMutation(api.sales.setPaid);
+
+const abierto = ref<string | null>(null);
+
+const resumen = computed(
+  () => debts.data.value as { clientes: Cliente[]; total: number; oldest: number | null } | undefined,
+);
+const clientes = computed<Cliente[]>(() => resumen.value?.clientes ?? []);
+
+async function cobrarVenta(sale: Sale, customer: string) {
+  const done = await setPaid.run({ saleId: sale._id as never, paid: true });
+  if (done !== undefined) emit("toast", `${customer} pagó ${money(sale.total)}.`);
+}
+
+async function cobrarTodo(cliente: Cliente) {
+  for (const sale of cliente.sales) {
+    await setPaid.run({ saleId: sale._id as never, paid: true });
+  }
+  emit("toast", `${cliente.customer} quedó al día: ${money(cliente.total)}.`);
+}
+</script>
+
+<template>
+  <div class="space-y-6">
+    <section class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <div class="card px-4 py-3">
+        <p class="label mb-1">Por cobrar</p>
+        <p class="tabular text-2xl leading-none font-semibold text-cacao-900">
+          {{ money(resumen?.total ?? 0) }}
+        </p>
+        <p class="mt-1 text-xs text-piel-700">en fiados sin pagar</p>
+      </div>
+      <div class="card px-4 py-3">
+        <p class="label mb-1">Personas</p>
+        <p class="tabular text-2xl leading-none font-semibold text-cacao-900">{{ clientes.length }}</p>
+        <p class="mt-1 text-xs text-piel-700">te deben algo</p>
+      </div>
+      <div class="card col-span-2 px-4 py-3 sm:col-span-1">
+        <p class="label mb-1">Más antiguo</p>
+        <p class="text-2xl leading-none font-semibold text-cacao-900 first-letter:uppercase">
+          {{ resumen?.oldest ? daysAgo(resumen.oldest) : "—" }}
+        </p>
+        <p class="mt-1 text-xs text-piel-700">
+          {{ resumen?.oldest ? "espera el fiado más viejo" : "no hay nada pendiente" }}
+        </p>
+      </div>
+    </section>
+
+    <section>
+      <h2 class="font-display mb-3 text-2xl font-bold text-cacao-900">Quién debe</h2>
+
+      <ul v-if="clientes.length" class="space-y-3">
+        <li v-for="cliente in clientes" :key="cliente.customer" class="card overflow-hidden">
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-3 p-4">
+            <div class="min-w-0 flex-1">
+              <h3 class="font-display text-lg leading-tight font-bold text-cacao-900">
+                {{ cliente.customer }}
+              </h3>
+              <p class="text-sm text-piel-700">
+                {{ cliente.sales.length }}
+                {{ cliente.sales.length === 1 ? "fiado" : "fiados" }} ·
+                <span class="first-letter:uppercase">{{ daysAgo(cliente.since) }}</span>
+              </p>
+            </div>
+
+            <p class="tabular font-display text-2xl font-bold text-cacao-900">
+              {{ money(cliente.total) }}
+            </p>
+
+            <div class="flex w-full gap-2 sm:w-auto">
+              <button
+                class="btn-ghost text-sm"
+                type="button"
+                @click="abierto = abierto === cliente.customer ? null : cliente.customer"
+              >
+                {{ abierto === cliente.customer ? "Ocultar detalle" : "Ver detalle" }}
+              </button>
+              <button
+                class="btn-primary text-sm"
+                type="button"
+                :disabled="setPaid.pending.value"
+                @click="cobrarTodo(cliente)"
+              >
+                Cobrar todo
+              </button>
+            </div>
+          </div>
+
+          <ul v-if="abierto === cliente.customer" class="divide-y divide-arena-100 border-t border-arena-200 bg-arena-50">
+            <li
+              v-for="sale in cliente.sales"
+              :key="sale._id"
+              class="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3"
+            >
+              <span class="tabular text-sm text-piel-700">{{ shortDate(sale.createdAt) }}</span>
+              <p class="min-w-0 flex-1 truncate text-sm text-cacao-900">
+                {{ sale.items.map((i) => i.quantity + "× " + i.name).join(" · ") }}
+              </p>
+              <span class="tabular font-semibold text-piel-800">{{ money(sale.total) }}</span>
+              <button
+                class="text-sm font-medium text-piel-700 underline-offset-4 hover:text-brote hover:underline"
+                type="button"
+                :disabled="setPaid.pending.value"
+                @click="cobrarVenta(sale, cliente.customer)"
+              >
+                Marcar pagada
+              </button>
+            </li>
+          </ul>
+        </li>
+      </ul>
+
+      <p v-else-if="debts.loading.value" class="card p-8 text-center text-piel-700">Cargando fiados…</p>
+
+      <div v-else class="card p-8 text-center">
+        <p class="font-display text-lg font-bold text-cacao-900">Nadie te debe nada</p>
+        <p class="mt-1 text-sm text-piel-700">
+          Cuando anotes un cliente al registrar una venta, el fiado aparece acá hasta que te pague.
+        </p>
+      </div>
+
+      <p v-if="setPaid.error.value" class="mt-3 text-sm text-quemado">{{ setPaid.error.value }}</p>
+    </section>
+  </div>
+</template>

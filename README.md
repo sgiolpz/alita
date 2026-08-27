@@ -1,9 +1,10 @@
 # alita
 
-Registro de ventas e inventario para maní tostado con cáscara.
+Registro de ventas e inventario para un negocio que vende por porciones.
 
-- **Ventas** — arma la venta tocando productos, ajusta cantidades, anota cliente y nota, y al registrarla el inventario se descuenta solo. Abajo queda el historial del día con su total.
-- **Inventario** — crea el producto (nombre, porción en gramos o unidades, precio), súmale porciones cuando llega una tanda, ajusta el conteo cuando algo no cuadra y mira cuánto queda en cada cáscara.
+- **Ventas** — arma la venta tocando productos, ajusta cantidades y al registrarla el inventario se descuenta solo. Abajo queda el historial de los dos últimos días que tuvieron ventas, cada uno con su total, sus porciones y cuánto quedó fiado.
+- **Fiados** — anotar un cliente en la venta significa que se la lleva y paga después. Esta pantalla junta lo pendiente por persona, con cuánto debe, desde cuándo y el detalle de lo que se llevó, y permite cobrar una venta o todas de una vez.
+- **Inventario** — crea el producto (nombre, porción en gramos o unidades, precio), súmale porciones cuando llega una tanda, ajusta el conteo cuando algo no cuadra y mira de un vistazo cuánto queda de cada uno.
 
 Precios en pesos chilenos, sin decimales.
 
@@ -12,7 +13,7 @@ Precios en pesos chilenos, sin decimales.
 | Pieza | Qué usa |
 | --- | --- |
 | Interfaz | Vue 3 + Vite + TypeScript |
-| Estilos | Tailwind CSS v4 (`@theme` con la paleta del maní) |
+| Estilos | Tailwind CSS v4 (`@theme` con la paleta tostada) |
 | Datos | Convex (esquema, mutaciones y consultas en vivo) |
 | Hosting | Vercel |
 
@@ -33,11 +34,15 @@ npm run dev      # en otra terminal
 convex/
   schema.ts     tablas products, stockMoves y sales
   products.ts   crear, editar, sumar stock, ajustar conteo, archivar
-  sales.ts      registrar venta (descuenta stock), ventas del día, anular
+  auth.ts       entrar, salir, sesiones y el guardia requireUser
+  sales.ts      registrar venta (descuenta stock), historial por día, cobrar
+                fiados, deudas por persona, anular
+  customers.ts  nombres a los que ya has fiado, para autocompletar
 src/
   lib/convex.ts composables useQuery / useMutation sobre ConvexClient
   lib/format.ts moneda CLP, horas, rango del día, etiquetas de porción
-  components/   SalesScreen, InventoryScreen, ProductForm, ProductRow, ShellGauge
+  components/   LoginScreen, SalesScreen, InventoryScreen, DebtsScreen,
+                CustomerField, ProductForm, ProductRow, StockGauge
 ```
 
 ## Cómo se cuenta el stock
@@ -55,3 +60,30 @@ vercel              # o conecta el repo de GitHub desde el panel de Vercel
 
 En el proyecto de Vercel hay que definir `VITE_CONVEX_URL` con la URL del deployment de producción de
 Convex.
+
+## Entrar
+
+La app pide usuario y contraseña. Las contraseñas no se guardan: de cada una se almacena su
+derivación PBKDF2-SHA256 con 120.000 iteraciones y una sal distinta por usuario. Entrar devuelve un
+token de sesión que dura un mes, se guarda en el navegador y viaja en **cada** consulta y mutación;
+`requireUser` lo valida antes de tocar la base, así que sin sesión no se lee ni se escribe nada.
+
+Los usuarios se crean con una función que se corre a mano, una vez por deployment:
+
+```bash
+npx convex run auth:seed          # desarrollo
+npx convex run auth:seed --prod   # producción
+```
+
+Crea `sergio` e `ivanna` si no existen, ambos con la contraseña `alita`. Para cambiarla hay que
+volver a generar el hash; todavía no hay pantalla para eso.
+
+## Fiado
+
+Una venta sin cliente se paga al contado y nace con `paidAt`. Una venta con cliente queda fiada y
+`paidAt` se deja vacío: esa ausencia es la deuda. Cobrar es escribir la fecha, y el índice
+`by_paidAt` devuelve de una sola pasada todo lo que sigue pendiente.
+
+Los nombres viven en su propia tabla `customers`, que se llena sola al fiar y guarda el nombre en
+minúsculas como clave, así que "marta" y "Marta" son la misma persona. El campo "Fiado a" sugiere
+desde ahí, del más reciente al más antiguo, y muestra al lado cuánto debe cada uno.

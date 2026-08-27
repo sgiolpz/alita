@@ -16,14 +16,17 @@ type Product = {
 const props = defineProps<{ product?: Product | null }>();
 const emit = defineEmits<{ saved: [name: string]; cancel: [] }>();
 
+// Tamaños con los que parte el formulario según cómo se venda el producto.
+const PORCION_POR_DEFECTO: Record<"gramos" | "unidad", number> = { gramos: 100, unidad: 1 };
+
 const create = useMutation(api.products.create);
 const update = useMutation(api.products.update);
 
 const blank = () => ({
   name: "",
   portionType: "gramos" as "gramos" | "unidad",
-  portionSize: 250,
-  price: 1500,
+  portionSize: PORCION_POR_DEFECTO.gramos,
+  price: 1000,
   stock: 0,
   minStock: 5,
 });
@@ -53,7 +56,7 @@ watch(
 
 function setPortionType(type: "gramos" | "unidad") {
   form.portionType = type;
-  form.portionSize = type === "gramos" ? 250 : 1;
+  form.portionSize = PORCION_POR_DEFECTO[type];
 }
 
 async function submit() {
@@ -108,7 +111,7 @@ async function submit() {
           ref="nameInput"
           v-model="form.name"
           class="field"
-          placeholder="Maní tostado con cáscara"
+          placeholder="Nombre del producto"
           required
         />
       </div>
@@ -123,8 +126,8 @@ async function submit() {
             class="flex-1 rounded-xl border px-3 py-2.5 text-sm font-semibold capitalize transition"
             :class="
               form.portionType === option
-                ? 'border-piel-700 bg-piel-700 text-cascara-50'
-                : 'border-cascara-300 bg-sal text-piel-800 hover:border-tostado-500'
+                ? 'border-piel-700 bg-piel-700 text-arena-50'
+                : 'border-arena-300 bg-hueso text-piel-800 hover:border-tostado-500'
             "
             :aria-pressed="form.portionType === option"
             @click="setPortionType(option)"
@@ -137,7 +140,7 @@ async function submit() {
       <div class="grid grid-cols-2 gap-3">
         <div>
           <label class="label" for="pf-size">
-            {{ form.portionType === "gramos" ? "Gramos por porción" : "Unidades por porción" }}
+            {{ form.portionType === "gramos" ? "Gramos" : "Unidades" }}
           </label>
           <input
             id="pf-size"
