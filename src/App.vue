@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onUnmounted, ref, watch } from "vue";
 import { api } from "../convex/_generated/api";
 import AdminScreen from "./components/AdminScreen.vue";
+import CalculatorScreen from "./components/CalculatorScreen.vue";
 import DebtsScreen from "./components/DebtsScreen.vue";
 import InventoryScreen from "./components/InventoryScreen.vue";
 import LoginScreen from "./components/LoginScreen.vue";
@@ -10,9 +11,28 @@ import { convexReady, useMutation, useQuery } from "./lib/convex";
 import { longDate } from "./lib/format";
 import { setToken } from "./lib/session";
 
-type Screen = "ventas" | "inventario" | "fiados" | "usuarios";
+type Screen = "ventas" | "inventario" | "fiados" | "calculadora" | "usuarios";
 
-const screen = ref<Screen>("ventas");
+const pantallas: Screen[] = ["ventas", "inventario", "fiados", "calculadora", "usuarios"];
+
+/** La sección vive en la dirección, así recargar no devuelve a Ventas. */
+function pantallaDeLaUrl(): Screen {
+  const clave = window.location.hash.replace(/^#\/?/, "");
+  return (pantallas as string[]).includes(clave) ? (clave as Screen) : "ventas";
+}
+
+const screen = ref<Screen>(pantallaDeLaUrl());
+
+watch(screen, (destino) => {
+  if (window.location.hash !== `#/${destino}`) window.location.hash = `#/${destino}`;
+});
+
+// Los botones de atrás y adelante del navegador mueven la sección.
+function seguirLaUrl() {
+  screen.value = pantallaDeLaUrl();
+}
+window.addEventListener("hashchange", seguirLaUrl);
+onUnmounted(() => window.removeEventListener("hashchange", seguirLaUrl));
 const toast = ref<string | null>(null);
 const menuAbierto = ref(false);
 let toastTimer: number | undefined;
@@ -25,6 +45,11 @@ const usuario = computed(
   () => sesion.data.value as { name: string; username: string; admin: boolean } | null | undefined,
 );
 
+// Nadie llega a Usuarios por la dirección si no administra.
+watch(usuario, (quien) => {
+  if (quien && !quien.admin && screen.value === "usuarios") screen.value = "ventas";
+});
+
 const debts = useQuery(api.sales.debts, {});
 // Cuánta gente debe: el número vive en la pestaña para no tener que entrar a mirar.
 const deudores = computed(
@@ -36,6 +61,7 @@ const tabs = computed<{ id: Screen; label: string }[]>(() => [
   { id: "ventas", label: "Ventas" },
   { id: "inventario", label: "Inventario" },
   { id: "fiados", label: "Fiados" },
+  { id: "calculadora", label: "Calculadora" },
   ...(usuario.value?.admin ? [{ id: "usuarios" as const, label: "Usuarios" }] : []),
 ]);
 
@@ -125,7 +151,7 @@ function showToast(message: string) {
 
         <div
           id="menu-principal"
-          class="absolute top-full right-4 z-40 w-56 rounded-xl border border-arena-300/15 bg-cacao-950 p-2 shadow-[0_18px_40px_-16px_rgb(0_0_0/0.75)] sm:contents"
+          class="absolute top-full right-0 z-40 w-56 rounded-l-xl border border-r-0 border-arena-300/15 bg-cacao-950 p-2 shadow-[0_18px_40px_-16px_rgb(0_0_0/0.75)] sm:contents"
           :class="menuAbierto ? 'flex flex-col gap-2' : 'hidden sm:contents'"
         >
         <nav class="w-full sm:order-none sm:w-auto" aria-label="Secciones">
@@ -182,6 +208,7 @@ function showToast(message: string) {
       <SalesScreen v-if="screen === 'ventas'" @toast="showToast" />
       <InventoryScreen v-else-if="screen === 'inventario'" @toast="showToast" />
       <DebtsScreen v-else-if="screen === 'fiados'" @toast="showToast" />
+      <CalculatorScreen v-else-if="screen === 'calculadora'" />
       <AdminScreen v-else @toast="showToast" />
     </main>
   </div>

@@ -3,6 +3,7 @@
 Registro de ventas e inventario para un negocio que vende por porciones.
 
 - **Ventas** — cada quien vende lo que le entregaron, no la bodega entera: arma la venta tocando productos, ajusta cantidades y al registrarla el inventario se descuenta solo. Abajo queda el historial de los dos últimos días que tuvieron ventas, cada uno con su total, sus porciones y cuánto quedó fiado.
+- **Calculadora** — con lo que costó la mercadería y el precio al que quieres vender, dice **cuánto poner en cada bolsa** para terminar con el doble de lo pagado, cuántas salen y cuántas hay que vender para recuperar lo invertido. El tamaño se puede escribir a mano para tantear otras bolsas, y vuelve al calculado en cuanto cambia algún dato de la compra. No toca la base: es solo aritmética.
 - **Fiados** — anotar un cliente en la venta significa que se la lleva y paga después. Esta pantalla junta lo pendiente por persona, con cuánto debe, desde cuándo y el detalle de lo que se llevó, y permite cobrar una venta o todas de una vez.
 - **Inventario** — la bodega: crea el producto (nombre, porción en gramos o unidades, precio), súmale porciones cuando llega una tanda, ajusta el conteo cuando algo no cuadra, y **entrega** porciones a quien va a venderlas o recibe de vuelta lo que sobró.
 
@@ -44,8 +45,8 @@ src/
   lib/convex.ts composables useQuery / useMutation sobre ConvexClient
   lib/format.ts moneda CLP, horas, rango del día, etiquetas de porción
   components/   LoginScreen, SalesScreen, InventoryScreen, DebtsScreen,
-                AdminScreen, DeliveryPanel, CustomerField, ProductForm,
-                ProductRow, StockGauge
+                CalculatorScreen, AdminScreen, DeliveryPanel, CustomerField,
+                ProductForm, ProductRow, StockGauge
 ```
 
 ## Cómo se cuenta el stock
