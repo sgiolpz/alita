@@ -4,6 +4,7 @@ import { api } from "../convex/_generated/api";
 import AdminScreen from "./components/AdminScreen.vue";
 import CalculatorScreen from "./components/CalculatorScreen.vue";
 import DebtsScreen from "./components/DebtsScreen.vue";
+import EarningsScreen from "./components/EarningsScreen.vue";
 import InventoryScreen from "./components/InventoryScreen.vue";
 import LoginScreen from "./components/LoginScreen.vue";
 import SalesScreen from "./components/SalesScreen.vue";
@@ -11,9 +12,16 @@ import { convexReady, useMutation, useQuery } from "./lib/convex";
 import { longDate } from "./lib/format";
 import { setToken } from "./lib/session";
 
-type Screen = "ventas" | "inventario" | "fiados" | "calculadora" | "usuarios";
+type Screen = "ventas" | "inventario" | "fiados" | "ganancia" | "calculadora" | "usuarios";
 
-const pantallas: Screen[] = ["ventas", "inventario", "fiados", "calculadora", "usuarios"];
+const pantallas: Screen[] = [
+  "ventas",
+  "inventario",
+  "fiados",
+  "ganancia",
+  "calculadora",
+  "usuarios",
+];
 
 /** La sección vive en la dirección, así recargar no devuelve a Ventas. */
 function pantallaDeLaUrl(): Screen {
@@ -61,6 +69,7 @@ const tabs = computed<{ id: Screen; label: string }[]>(() => [
   { id: "ventas", label: "Ventas" },
   { id: "inventario", label: "Inventario" },
   { id: "fiados", label: "Fiados" },
+  { id: "ganancia", label: "Ganancia" },
   { id: "calculadora", label: "Calculadora" },
   ...(usuario.value?.admin ? [{ id: "usuarios" as const, label: "Usuarios" }] : []),
 ]);
@@ -116,7 +125,7 @@ function showToast(message: string) {
       <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-4 px-4 py-4 sm:px-6">
         <div class="flex items-center gap-3">
           <!-- Alita, la pug que le da el nombre a la app. -->
-          <img src="/alita.png" alt="" class="h-11 w-auto shrink-0" />
+          <img src="/alita.png" alt="" class="h-10 w-auto shrink-0" />
           <h1 class="font-display text-2xl leading-none font-extrabold tracking-tight text-hueso">
             Alita
           </h1>
@@ -208,6 +217,7 @@ function showToast(message: string) {
       <SalesScreen v-if="screen === 'ventas'" @toast="showToast" />
       <InventoryScreen v-else-if="screen === 'inventario'" @toast="showToast" />
       <DebtsScreen v-else-if="screen === 'fiados'" @toast="showToast" />
+      <EarningsScreen v-else-if="screen === 'ganancia'" @toast="showToast" />
       <CalculatorScreen v-else-if="screen === 'calculadora'" />
       <AdminScreen v-else @toast="showToast" />
     </main>

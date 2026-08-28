@@ -11,6 +11,7 @@ const users = useQuery(api.users.list, {});
 const yo = useQuery(api.auth.me, {});
 const crear = useAction(api.users.create);
 const cambiarClave = useAction(api.users.setPassword);
+const cambiarNombre = useMutation(api.users.setName);
 const setAdmin = useMutation(api.users.setAdmin);
 const eliminar = useMutation(api.users.remove);
 
@@ -19,13 +20,17 @@ const miUsuario = computed(
   () => (yo.data.value as { username: string } | null | undefined)?.username,
 );
 
-const abierto = ref<string | null>(null);
+// Qué se está editando de quién: la contraseña o el nombre que se muestra.
+const abierto = ref<{ userId: string; campo: "clave" | "nombre" } | null>(null);
 const clave = ref("");
+const nombre = ref("");
 const nuevo = reactive({ name: "", username: "", password: "", admin: false });
 
-function abrirClave(user: Usuario) {
-  abierto.value = abierto.value === user._id ? null : user._id;
+function abrirPanel(user: Usuario, campo: "clave" | "nombre") {
+  const mismo = abierto.value?.userId === user._id && abierto.value.campo === campo;
+  abierto.value = mismo ? null : { userId: user._id, campo };
   clave.value = "";
+  nombre.value = user.name;
 }
 
 async function guardarClave(user: Usuario) {
@@ -34,6 +39,14 @@ async function guardarClave(user: Usuario) {
   abierto.value = null;
   clave.value = "";
   emit("toast", `${user.name} tiene una contraseña nueva.`);
+}
+
+async function guardarNombre(user: Usuario) {
+  const antes = user.name;
+  const hecho = await cambiarNombre.run({ userId: user._id as never, name: nombre.value });
+  if (hecho === undefined) return;
+  abierto.value = null;
+  emit("toast", `${antes} ahora se muestra como ${nombre.value.trim()}.`);
 }
 
 async function alternarAdmin(user: Usuario) {
@@ -87,7 +100,10 @@ async function crearCuenta() {
             </div>
 
             <div class="flex flex-wrap gap-2">
-              <button class="btn-ghost text-sm" type="button" @click="abrirClave(user)">
+              <button class="btn-ghost text-sm" type="button" @click="abrirPanel(user, 'nombre')">
+                Cambiar nombre
+              </button>
+              <button class="btn-ghost text-sm" type="button" @click="abrirPanel(user, 'clave')">
                 Cambiar contraseña
               </button>
               <button
@@ -110,7 +126,43 @@ async function crearCuenta() {
             </div>
           </div>
 
-          <div v-if="abierto === user._id" class="border-t border-arena-200 bg-arena-50 p-4">
+          <div
+            v-if="abierto?.userId === user._id && abierto.campo === 'nombre'"
+            class="border-t border-arena-200 bg-arena-50 p-4"
+          >
+            <div class="flex flex-wrap items-end gap-3">
+              <div class="min-w-48 flex-1">
+                <label class="label" :for="`nombre-${user._id}`">
+                  Cómo se muestra en la app
+                </label>
+                <input
+                  :id="`nombre-${user._id}`"
+                  v-model="nombre"
+                  class="field"
+                  placeholder="Cómo se llama"
+                  @keydown.enter="guardarNombre(user)"
+                />
+              </div>
+              <button
+                class="btn-primary"
+                type="button"
+                :disabled="cambiarNombre.pending.value"
+                @click="guardarNombre(user)"
+              >
+                Guardar
+              </button>
+              <button class="btn-ghost" type="button" @click="abierto = null">Cerrar</button>
+            </div>
+            <p class="mt-3 text-xs text-piel-700">
+              Cambia solo el nombre que se ve en pantalla. Para entrar sigue usando
+              <span class="tabular">{{ user.username }}</span>.
+            </p>
+          </div>
+
+          <div
+            v-if="abierto?.userId === user._id && abierto.campo === 'clave'"
+            class="border-t border-arena-200 bg-arena-50 p-4"
+          >
             <div class="flex flex-wrap items-end gap-3">
               <div class="min-w-48 flex-1">
                 <label class="label" :for="`clave-${user._id}`">
@@ -148,10 +200,20 @@ async function crearCuenta() {
       </p>
 
       <p
-        v-if="setAdmin.error.value || eliminar.error.value || cambiarClave.error.value"
+        v-if="
+          setAdmin.error.value ||
+          eliminar.error.value ||
+          cambiarClave.error.value ||
+          cambiarNombre.error.value
+        "
         class="mt-3 text-sm text-quemado"
       >
-        {{ setAdmin.error.value || eliminar.error.value || cambiarClave.error.value }}
+        {{
+          setAdmin.error.value ||
+          eliminar.error.value ||
+          cambiarClave.error.value ||
+          cambiarNombre.error.value
+        }}
       </p>
     </section>
 

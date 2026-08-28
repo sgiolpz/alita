@@ -2,6 +2,7 @@ import { ConvexError, v } from "convex/values";
 import type { Doc } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx } from "./_generated/server";
 import { requireUser } from "./auth";
+import { anotar, detalleVenta, porcionesDe } from "./cash";
 import { buscarCarga, sumarCarga } from "./holdings";
 
 export const create = mutation({
@@ -72,7 +73,20 @@ export const create = mutation({
       createdAt: now,
     });
 
-    if (nombre) await recordarCliente(ctx, nombre, now);
+    if (nombre) {
+      await recordarCliente(ctx, nombre, now);
+    } else {
+      // Al contado la plata queda en la mano de quien vendió; el fiado entra al cobrarlo.
+      const vendido = lines.map((l) => l.line);
+      await anotar(ctx, {
+        userId: vendedor._id,
+        kind: "venta",
+        amount: total,
+        portions: porcionesDe(vendido),
+        note: detalleVenta(vendido),
+        saleId,
+      });
+    }
 
     for (const { productId, line } of lines) {
       await sumarCarga(ctx, vendedor._id, productId, -line.quantity);
@@ -155,7 +169,22 @@ export const setPaid = mutation({
     const sale = await ctx.db.get(saleId);
     if (!sale) throw new ConvexError("Esa venta ya no existe.");
     if (!sale.customer) throw new ConvexError("Esa venta ya se había pagado al contado.");
+    if (Boolean(sale.paidAt) === paid) return;
+
     await ctx.db.patch(saleId, { paidAt: paid ? Date.now() : undefined });
+
+    // Cobrar un fiado es plata que entra; deshacer el cobro, plata que vuelve a salir.
+    if (sale.sellerId) {
+      const porciones = porcionesDe(sale.items);
+      await anotar(ctx, {
+        userId: sale.sellerId,
+        kind: paid ? "venta" : "anulacion",
+        amount: paid ? sale.total : -sale.total,
+        portions: paid ? porciones : -porciones,
+        note: `${sale.customer} · ${detalleVenta(sale.items)}`,
+        saleId,
+      });
+    }
   },
 });
 
@@ -214,6 +243,17 @@ export const remove = mutation({
 
     const sale = await ctx.db.get(saleId);
     if (!sale) throw new ConvexError("Esa venta ya no existe.");
+
+    // Si la venta ya estaba pagada, su plata también se deshace.
+    if (sale.sellerId && sale.paidAt) {
+      await anotar(ctx, {
+        userId: sale.sellerId,
+        kind: "anulacion",
+        amount: -sale.total,
+        portions: -porcionesDe(sale.items),
+        note: `Venta anulada · ${detalleVenta(sale.items)}`,
+      });
+    }
 
     // Lo vendido vuelve a manos de quien vendió, que es de donde salió.
     for (const item of sale.items) {

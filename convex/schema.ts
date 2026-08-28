@@ -49,6 +49,37 @@ export default defineSchema({
     .index("by_user_product", ["userId", "productId"])
     .index("by_product", ["productId"]),
 
+  // La caja de cada persona: la plata que tiene en mano y lo que lleva vendido.
+  // Se mantiene al día con cada venta y cada movimiento, así mirar la ganancia no
+  // obliga a recorrer el historial entero.
+  cashBoxes: defineTable({
+    userId: v.id("users"),
+    balance: v.number(), // plata en mano
+    sold: v.number(), // dinero cobrado por ventas
+    portions: v.number(), // porciones vendidas y cobradas
+    added: v.number(), // plata agregada a mano
+    withdrawn: v.number(), // plata retirada a mano
+  }).index("by_user", ["userId"]),
+
+  // Cada entrada y salida de plata, para que el saldo siempre se pueda explicar.
+  cashMoves: defineTable({
+    userId: v.id("users"),
+    kind: v.union(
+      v.literal("venta"), // una venta que se cobró
+      v.literal("anulacion"), // una venta anulada o un cobro deshecho
+      v.literal("ingreso"), // plata que se agrega a mano
+      v.literal("retiro"), // plata que sale: comprar maní, abastecerse
+    ),
+    amount: v.number(), // positivo entra, negativo sale
+    balanceAfter: v.number(),
+    note: v.optional(v.string()),
+    saleId: v.optional(v.id("sales")),
+    createdBy: v.optional(v.id("users")), // quién lo anotó, si fue a mano
+    createdAt: v.number(),
+  })
+    .index("by_user", ["userId"])
+    .index("by_createdAt", ["createdAt"]),
+
   // Quién puede entrar. La contraseña nunca se guarda: solo su derivación PBKDF2
   // con una sal distinta por usuario.
   users: defineTable({

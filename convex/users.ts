@@ -10,6 +10,7 @@ import {
   type MutationCtx,
 } from "./_generated/server";
 import { azarHex, derivar, requireAdmin } from "./auth";
+import { buscarCaja } from "./cash";
 
 const MINIMO = 4;
 
@@ -77,6 +78,21 @@ export const setPassword = action({
   },
 });
 
+/** Cambiar el nombre con que se muestra a alguien en la app. */
+export const setName = mutation({
+  args: { token: v.string(), userId: v.id("users"), name: v.string() },
+  handler: async (ctx, { token, userId, name }) => {
+    await requireAdmin(ctx, token);
+
+    const nombre = name.trim();
+    if (!nombre) throw new ConvexError("Falta el nombre.");
+
+    const user = await ctx.db.get(userId);
+    if (!user) throw new ConvexError("Esa cuenta ya no existe.");
+    await ctx.db.patch(userId, { name: nombre });
+  },
+});
+
 export const setAdmin = mutation({
   args: { token: v.string(), userId: v.id("users"), admin: v.boolean() },
   handler: async (ctx, { token, userId, admin }) => {
@@ -101,6 +117,15 @@ export const remove = mutation({
 
     const user = await ctx.db.get(userId);
     if (!user) throw new ConvexError("Esa cuenta ya no existe.");
+
+    // La plata no se borra junto con la cuenta: primero hay que sacarla de la caja.
+    const caja = await buscarCaja(ctx, userId);
+    if (caja && caja.balance !== 0) {
+      throw new ConvexError(
+        `${user.name} tiene plata en su caja. Retírala desde Ganancia antes de eliminar la cuenta.`,
+      );
+    }
+    if (caja) await ctx.db.delete(caja._id);
 
     // Se va la cuenta y con ella cualquier sesión que hubiera dejado abierta.
     for (const sesion of await ctx.db.query("sessions").collect()) {
