@@ -11,6 +11,7 @@
 import type * as auth from "../auth.js";
 import type * as cash from "../cash.js";
 import type * as customers from "../customers.js";
+import type * as formato from "../formato.js";
 import type * as holdings from "../holdings.js";
 import type * as mensajes from "../mensajes.js";
 import type * as products from "../products.js";
@@ -27,6 +28,7 @@ declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   cash: typeof cash;
   customers: typeof customers;
+  formato: typeof formato;
   holdings: typeof holdings;
   mensajes: typeof mensajes;
   products: typeof products;

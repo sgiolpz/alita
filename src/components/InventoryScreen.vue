@@ -69,7 +69,8 @@ function startEdit(product: Product) {
 }
 
 async function restore(product: Product) {
-  await setActive.run({ productId: product._id as never, active: true });
+  const hecho = await setActive.run({ productId: product._id as never, active: true });
+  if (hecho === undefined) return;
   emit("toast", `${product.name} volvió al catálogo.`);
 }
 </script>
@@ -90,7 +91,7 @@ async function restore(product: Product) {
       </div>
     </section>
 
-    <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+    <div class="grid gap-6" :class="esAdmin ? 'lg:grid-cols-[minmax(0,1fr)_360px]' : ''">
       <section class="order-2 lg:order-1">
         <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
           <h2 class="font-display text-2xl font-bold text-cacao-900">Inventario</h2>
@@ -132,12 +133,20 @@ async function restore(product: Product) {
         <div v-else class="card p-8 text-center">
           <p class="font-display text-lg font-bold text-cacao-900">Todavía no hay productos</p>
           <p class="mt-1 text-sm text-piel-700">
-            Crea el primero con el formulario de al lado y luego súmale porciones.
+            {{
+              esAdmin
+                ? "Crea el primero con el formulario de al lado y luego súmale porciones."
+                : "Quien administra tiene que crear los productos de la bodega."
+            }}
           </p>
         </div>
 
-        <section v-if="archived.length" class="mt-8">
+        <section v-if="esAdmin && archived.length" class="mt-8">
           <h3 class="label">Archivados</h3>
+
+          <p v-if="setActive.error.value" class="mt-2 text-sm text-quemado">
+            {{ setActive.error.value }}
+          </p>
           <ul class="mt-2 space-y-2">
             <li
               v-for="product in archived"
@@ -151,7 +160,7 @@ async function restore(product: Product) {
         </section>
       </section>
 
-      <aside class="order-1 lg:order-2">
+      <aside v-if="esAdmin" class="order-1 lg:order-2">
         <div class="lg:sticky lg:top-6">
           <ProductForm
             :product="editing"

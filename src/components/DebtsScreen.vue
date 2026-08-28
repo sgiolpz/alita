@@ -9,6 +9,7 @@ type Sale = {
   createdAt: number;
   total: number;
   customer?: string;
+  sellerId?: string;
   items: { name: string; quantity: number }[];
 };
 
@@ -17,7 +18,13 @@ type Cliente = { customer: string; total: number; since: number; sales: Sale[] }
 const emit = defineEmits<{ toast: [message: string] }>();
 
 const debts = useQuery(api.sales.debts, {});
+const yo = useQuery(api.auth.me, {});
 const setPaid = useMutation(api.sales.setPaid);
+
+// Cobrar una venta mueve la caja de quien la hizo: solo su dueño, o quien administra.
+const quien = computed(() => yo.data.value as { _id: string; admin: boolean } | null | undefined);
+const puedoCobrar = (sale: Sale) =>
+  quien.value?.admin === true || (!!sale.sellerId && sale.sellerId === quien.value?._id);
 
 const abierto = ref<string | null>(null);
 
@@ -95,6 +102,7 @@ async function cobrarTodo(cliente: Cliente) {
                 {{ abierto === cliente.customer ? "Ocultar detalle" : "Ver detalle" }}
               </button>
               <button
+                v-if="cliente.sales.every(puedoCobrar)"
                 class="btn-primary text-sm"
                 type="button"
                 :disabled="setPaid.pending.value"
@@ -117,6 +125,7 @@ async function cobrarTodo(cliente: Cliente) {
               </p>
               <span class="tabular font-semibold text-piel-800">{{ money(sale.total) }}</span>
               <button
+                v-if="puedoCobrar(sale)"
                 class="text-sm font-medium text-piel-700 underline-offset-4 hover:text-brote hover:underline"
                 type="button"
                 :disabled="setPaid.pending.value"
@@ -124,6 +133,7 @@ async function cobrarTodo(cliente: Cliente) {
               >
                 Marcar pagada
               </button>
+              <span v-else class="text-xs text-piel-700">lo cobra quien vendió</span>
             </li>
           </ul>
         </li>

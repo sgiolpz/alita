@@ -1,4 +1,4 @@
-import { mutation, query } from "./_generated/server";
+import { internalMutation, query } from "./_generated/server";
 import { v } from "convex/values";
 import { requireUser } from "./auth";
 
@@ -12,14 +12,13 @@ export const list = query({
 });
 
 /**
- * Rescata los nombres de las ventas anteriores a esta tabla. Se corre una sola vez
- * con `npx convex run customers:backfill`; después la tabla se llena al fiar.
+ * Rescata los nombres de las ventas anteriores a esta tabla. Va como función interna:
+ * se corre una sola vez desde la CLI con `npx convex run customers:backfill`, y después
+ * la tabla se llena sola al fiar.
  */
-export const backfill = mutation({
-  args: { token: v.string() },
-  handler: async (ctx, { token }) => {
-    await requireUser(ctx, token);
-
+export const backfill = internalMutation({
+  args: {},
+  handler: async (ctx) => {
     const ventas = await ctx.db.query("sales").collect();
     let creados = 0;
 

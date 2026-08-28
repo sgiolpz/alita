@@ -49,8 +49,8 @@ export default defineSchema({
     .index("by_user_product", ["userId", "productId"])
     .index("by_product", ["productId"]),
 
-  // La caja de cada persona: la plata que tiene en mano y lo que lleva vendido.
-  // Se mantiene al día con cada venta y cada movimiento, así mirar la ganancia no
+  // La caja de cada persona: la plata que tiene en mano y lo que lleva recaudado.
+  // Se mantiene al día con cada venta y cada movimiento, así mirar lo recaudado no
   // obliga a recorrer el historial entero.
   cashBoxes: defineTable({
     userId: v.id("users"),

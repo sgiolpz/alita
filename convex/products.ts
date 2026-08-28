@@ -1,11 +1,8 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { portionType } from "./schema";
-import { requireUser } from "./auth";
-
-function portionLabel(type: "gramos" | "unidad", size: number) {
-  return type === "gramos" ? `${size} g` : size === 1 ? "1 unidad" : `${size} unidades`;
-}
+import { requireAdmin, requireUser } from "./auth";
+import { portionLabel } from "./formato";
 
 export const list = query({
   args: { token: v.string(), includeArchived: v.optional(v.boolean()) },
@@ -33,7 +30,7 @@ export const create = mutation({
     minStock: v.number(),
   },
   handler: async (ctx, args) => {
-    await requireUser(ctx, args.token);
+    await requireAdmin(ctx, args.token);
 
     const name = args.name.trim();
     if (!name) throw new ConvexError("El producto necesita un nombre.");
@@ -79,7 +76,7 @@ export const update = mutation({
     minStock: v.number(),
   },
   handler: async (ctx, { token, productId, ...fields }) => {
-    await requireUser(ctx, token);
+    await requireAdmin(ctx, token);
 
     const product = await ctx.db.get(productId);
     if (!product) throw new ConvexError("Ese producto ya no existe.");
@@ -100,7 +97,7 @@ export const addStock = mutation({
     note: v.optional(v.string()),
   },
   handler: async (ctx, { token, productId, quantity, note }) => {
-    await requireUser(ctx, token);
+    await requireAdmin(ctx, token);
 
     if (quantity <= 0) throw new ConvexError("Ingresa una cantidad mayor que cero.");
     const product = await ctx.db.get(productId);
@@ -129,7 +126,7 @@ export const setStock = mutation({
     note: v.optional(v.string()),
   },
   handler: async (ctx, { token, productId, stock, note }) => {
-    await requireUser(ctx, token);
+    await requireAdmin(ctx, token);
 
     if (stock < 0) throw new ConvexError("El stock no puede ser negativo.");
     const product = await ctx.db.get(productId);
@@ -154,7 +151,7 @@ export const setStock = mutation({
 export const setActive = mutation({
   args: { token: v.string(), productId: v.id("products"), active: v.boolean() },
   handler: async (ctx, { token, productId, active }) => {
-    await requireUser(ctx, token);
+    await requireAdmin(ctx, token);
 
     const product = await ctx.db.get(productId);
     if (!product) throw new ConvexError("Ese producto ya no existe.");

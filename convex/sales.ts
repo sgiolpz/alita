@@ -3,6 +3,7 @@ import type { Doc } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx } from "./_generated/server";
 import { requireUser } from "./auth";
 import { anotar, detalleVenta, porcionesDe } from "./cash";
+import { portionLabel } from "./formato";
 import { buscarCarga, sumarCarga } from "./holdings";
 
 export const create = mutation({
@@ -39,20 +40,13 @@ export const create = mutation({
           `Llevas ${lleva} de ${product.name} y estás vendiendo ${quantity}.`,
         );
       }
-      const portionLabel =
-        product.portionType === "gramos"
-          ? `${product.portionSize} g`
-          : product.portionSize === 1
-            ? "1 unidad"
-            : `${product.portionSize} unidades`;
-
       lines.push({
         productId,
         product,
         line: {
           productId,
           name: product.name,
-          portionLabel,
+          portionLabel: portionLabel(product.portionType, product.portionSize),
           unitPrice: product.price,
           quantity,
           subtotal: product.price * quantity,
@@ -142,6 +136,23 @@ function diaLocal(ms: number, tzOffsetMinutes: number) {
   return new Date(ms - tzOffsetMinutes * 60_000).toISOString().slice(0, 10);
 }
 
+/**
+ * Una venta la maneja quien la hizo. Cobrarla o anularla mueve su stock y su caja, así
+ * que nadie toca la de otro; quien administra sí, porque responde por todas.
+ */
+function exigirDueño(
+  quien: Doc<"users">,
+  sale: Doc<"sales">,
+  accion: "cobrar" | "anular",
+) {
+  if (quien.admin === true || sale.sellerId === quien._id) return;
+  throw new ConvexError(
+    accion === "cobrar"
+      ? "Solo puedes cobrar los fiados de tus propias ventas."
+      : "Solo puedes anular tus propias ventas.",
+  );
+}
+
 /** Deja el nombre listo para la próxima vez que esa persona pida fiado. */
 async function recordarCliente(ctx: MutationCtx, nombre: string, cuando: number) {
   const key = nombre.toLocaleLowerCase("es");
@@ -164,10 +175,11 @@ async function recordarCliente(ctx: MutationCtx, nombre: string, cuando: number)
 export const setPaid = mutation({
   args: { token: v.string(), saleId: v.id("sales"), paid: v.boolean() },
   handler: async (ctx, { token, saleId, paid }) => {
-    await requireUser(ctx, token);
+    const quien = await requireUser(ctx, token);
 
     const sale = await ctx.db.get(saleId);
     if (!sale) throw new ConvexError("Esa venta ya no existe.");
+    exigirDueño(quien, sale, "cobrar");
     if (!sale.customer) throw new ConvexError("Esa venta ya se había pagado al contado.");
     if (Boolean(sale.paidAt) === paid) return;
 
@@ -239,10 +251,11 @@ export const debts = query({
 export const remove = mutation({
   args: { token: v.string(), saleId: v.id("sales") },
   handler: async (ctx, { token, saleId }) => {
-    await requireUser(ctx, token);
+    const quien = await requireUser(ctx, token);
 
     const sale = await ctx.db.get(saleId);
     if (!sale) throw new ConvexError("Esa venta ya no existe.");
+    exigirDueño(quien, sale, "anular");
 
     // Si la venta ya estaba pagada, su plata también se deshace.
     if (sale.sellerId && sale.paidAt) {

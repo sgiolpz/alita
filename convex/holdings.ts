@@ -2,11 +2,7 @@ import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { requireAdmin, requireUser } from "./auth";
-
-function portionLabel(product: Doc<"products">) {
-  if (product.portionType === "gramos") return `${product.portionSize} g`;
-  return product.portionSize === 1 ? "1 unidad" : `${product.portionSize} unidades`;
-}
+import { portionLabel } from "./formato";
 
 /** Lo que lleva quien está conectado: es lo único que puede vender. */
 export const mine = query({
@@ -149,7 +145,7 @@ export async function cargaDe(ctx: QueryCtx, userId: Id<"users">) {
     .map(({ holding, product }) => ({
       _id: product._id,
       name: product.name,
-      portionLabel: portionLabel(product),
+      portionLabel: portionLabel(product.portionType, product.portionSize),
       price: product.price,
       stock: holding.stock,
       minStock: product.minStock,

@@ -23,6 +23,7 @@ const historial = useQuery(api.sales.recentDays, {
   days: 2,
   tzOffsetMinutes: new Date().getTimezoneOffset(),
 });
+const yo = useQuery(api.auth.me, {});
 const registerSale = useMutation(api.sales.create);
 const removeSale = useMutation(api.sales.remove);
 const setPaid = useMutation(api.sales.setPaid);
@@ -40,6 +41,7 @@ type Sale = {
   total: number;
   customer?: string;
   paidAt?: number;
+  sellerId?: string;
   items: { name: string; quantity: number }[];
 };
 
@@ -50,6 +52,11 @@ type Jornada = {
   portions: number;
   fiado: number;
 };
+
+// Cobrar o anular mueve el stock y la caja de quien vendió: solo su dueño, o quien administra.
+const quien = computed(() => yo.data.value as { _id: string; admin: boolean } | null | undefined);
+const esMia = (sale: Sale) =>
+  quien.value?.admin === true || (!!sale.sellerId && sale.sellerId === quien.value?._id);
 
 const jornadas = computed<Jornada[]>(() => (historial.data.value as Jornada[] | undefined) ?? []);
 
@@ -117,7 +124,8 @@ async function cobrar(sale: Sale) {
 }
 
 async function cancelSale(saleId: string) {
-  await removeSale.run({ saleId: saleId as never });
+  const hecho = await removeSale.run({ saleId: saleId as never });
+  if (hecho === undefined) return;
   emit("toast", "Venta anulada. Las porciones volvieron a lo que llevas.");
 }
 </script>
@@ -343,7 +351,7 @@ async function cancelSale(saleId: string) {
               </div>
               <span class="tabular font-semibold text-piel-800">{{ money(sale.total) }}</span>
               <button
-                v-if="sale.customer && !sale.paidAt"
+                v-if="sale.customer && !sale.paidAt && esMia(sale)"
                 class="text-sm font-medium text-tostado-600 underline-offset-4 hover:text-brote hover:underline"
                 type="button"
                 :disabled="setPaid.pending.value"
@@ -352,6 +360,7 @@ async function cancelSale(saleId: string) {
                 Cobrar
               </button>
               <button
+                v-if="esMia(sale)"
                 class="text-sm font-medium text-piel-700 underline-offset-4 hover:text-quemado hover:underline"
                 type="button"
                 @click="cancelSale(sale._id)"
@@ -372,6 +381,10 @@ async function cancelSale(saleId: string) {
 
       <p v-else class="card px-4 py-6 text-center text-sm text-piel-700">
         Todavía no hay ventas registradas. La primera aparece aquí apenas la registres.
+      </p>
+
+      <p v-if="removeSale.error.value || setPaid.error.value" class="mt-3 text-sm text-quemado">
+        {{ removeSale.error.value || setPaid.error.value }}
       </p>
     </section>
   </div>

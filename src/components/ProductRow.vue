@@ -75,7 +75,8 @@ async function confirmAdjust() {
 }
 
 async function archive() {
-  await setActive.run({ productId: props.product._id as never, active: false });
+  const hecho = await setActive.run({ productId: props.product._id as never, active: false });
+  if (hecho === undefined) return;
   emit("done", `${props.product.name} salió del catálogo.`);
 }
 </script>
@@ -112,15 +113,17 @@ async function archive() {
           </span>
         </p>
 
-        <div class="mt-3 flex flex-wrap gap-2">
+        <div v-if="admin" class="mt-3 flex flex-wrap gap-2">
           <button class="btn-ghost text-sm" type="button" @click="open('agregar')">Agregar stock</button>
-          <button v-if="admin" class="btn-ghost text-sm" type="button" @click="open('entregar')">
-            Entregar
-          </button>
+          <button class="btn-ghost text-sm" type="button" @click="open('entregar')">Entregar</button>
           <button class="btn-ghost text-sm" type="button" @click="open('ajustar')">Ajustar conteo</button>
           <button class="btn-ghost text-sm" type="button" @click="emit('edit', product)">Editar</button>
           <button class="btn-ghost text-sm" type="button" @click="archive">Archivar</button>
         </div>
+
+        <p v-if="admin && setActive.error.value" class="mt-2 text-sm text-quemado">
+          {{ setActive.error.value }}
+        </p>
       </div>
 
       <p class="hidden shrink-0 text-right sm:block">

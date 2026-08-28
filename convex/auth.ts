@@ -4,6 +4,7 @@ import { SESION_INVALIDA } from "./mensajes";
 import type { Id } from "./_generated/dataModel";
 import {
   action,
+  internalAction,
   internalMutation,
   internalQuery,
   mutation,
@@ -115,12 +116,13 @@ export const signOut = mutation({
 });
 
 /**
- * Crea los usuarios que faltan, con la contraseña que se le pase. Se corre a mano y la
- * contraseña llega como argumento a propósito: así no queda escrita en el repositorio.
+ * Crea los usuarios que faltan, con la contraseña que se le pase. Va como función interna:
+ * se corre desde la CLI y no queda expuesta en internet. La contraseña llega como
+ * argumento a propósito, así no queda escrita en el repositorio.
  *
  *     npx convex run auth:seed '{"password":"…"}'
  */
-export const seed = action({
+export const seed = internalAction({
   args: { password: v.string() },
   handler: async (ctx, { password }): Promise<string[]> => {
     if (password.length < 4) throw new ConvexError("La contraseña es demasiado corta.");

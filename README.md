@@ -106,6 +106,11 @@ npx convex run users:bootstrapAdmins '{"usernames":["sergio","ivanna"]}'
 npx convex run users:bootstrapAdmins '{"usernames":["sergio","ivanna"]}' --prod
 ```
 
+`auth:seed`, `users:bootstrapAdmins` y `customers:backfill` son funciones **internas**: se corren
+desde la CLI y no están expuestas en internet. La bodega —crear productos, cambiar precios, mover
+stock y archivar— y las entregas también son solo de quien administra. Cobrar o anular una venta lo
+hace quien la hizo, o quien administra.
+
 ## Fiado
 
 Una venta sin cliente se paga al contado y nace con `paidAt`. Una venta con cliente queda fiada y

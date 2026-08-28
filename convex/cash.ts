@@ -8,6 +8,7 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { requireUser } from "./auth";
+import { pesos } from "./formato";
 
 /** Lo que se movió en una caja. El signo dice todo: positivo entra, negativo sale. */
 type Movimiento = {
@@ -86,7 +87,7 @@ export function porcionesDe(items: Doc<"sales">["items"]) {
 }
 
 /**
- * Lo que cada persona tiene en la mano y lo que lleva vendido. Quien administra ve
+ * Lo que cada persona tiene en la mano y lo que lleva recaudado. Quien administra ve
  * todas las cajas; el resto, solo la suya.
  */
 export const resumen = query({
@@ -278,10 +279,3 @@ export const recalcular = internalMutation({
     }));
   },
 });
-
-/** Pesos escritos como se leen en Chile: $12.500. */
-function pesos(monto: number) {
-  return `$${Math.round(monto)
-    .toString()
-    .replace(/\B(?=(\d{3})+(?!\d))/g, ".")}`;
-}

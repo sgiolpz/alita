@@ -4,7 +4,7 @@ import { api } from "../convex/_generated/api";
 import AdminScreen from "./components/AdminScreen.vue";
 import CalculatorScreen from "./components/CalculatorScreen.vue";
 import DebtsScreen from "./components/DebtsScreen.vue";
-import EarningsScreen from "./components/EarningsScreen.vue";
+import CashScreen from "./components/CashScreen.vue";
 import InventoryScreen from "./components/InventoryScreen.vue";
 import LoginScreen from "./components/LoginScreen.vue";
 import SalesScreen from "./components/SalesScreen.vue";
@@ -12,13 +12,13 @@ import { convexReady, useMutation, useQuery } from "./lib/convex";
 import { longDate } from "./lib/format";
 import { setToken } from "./lib/session";
 
-type Screen = "ventas" | "inventario" | "fiados" | "ganancia" | "calculadora" | "usuarios";
+type Screen = "ventas" | "inventario" | "fiados" | "recaudacion" | "calculadora" | "usuarios";
 
 const pantallas: Screen[] = [
   "ventas",
   "inventario",
   "fiados",
-  "ganancia",
+  "recaudacion",
   "calculadora",
   "usuarios",
 ];
@@ -69,7 +69,7 @@ const tabs = computed<{ id: Screen; label: string }[]>(() => [
   { id: "ventas", label: "Ventas" },
   { id: "inventario", label: "Inventario" },
   { id: "fiados", label: "Fiados" },
-  { id: "ganancia", label: "Ganancia" },
+  { id: "recaudacion", label: "Recaudación" },
   { id: "calculadora", label: "Calculadora" },
   ...(usuario.value?.admin ? [{ id: "usuarios" as const, label: "Usuarios" }] : []),
 ]);
@@ -217,7 +217,7 @@ function showToast(message: string) {
       <SalesScreen v-if="screen === 'ventas'" @toast="showToast" />
       <InventoryScreen v-else-if="screen === 'inventario'" @toast="showToast" />
       <DebtsScreen v-else-if="screen === 'fiados'" @toast="showToast" />
-      <EarningsScreen v-else-if="screen === 'ganancia'" @toast="showToast" />
+      <CashScreen v-else-if="screen === 'recaudacion'" @toast="showToast" />
       <CalculatorScreen v-else-if="screen === 'calculadora'" />
       <AdminScreen v-else @toast="showToast" />
     </main>

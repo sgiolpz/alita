@@ -128,7 +128,7 @@ function verMovimientos(caja: Caja) {
         <p class="mt-1 text-xs text-piel-700">plata en mano</p>
       </div>
       <div class="card px-4 py-3">
-        <p class="label mb-1">Vendido</p>
+        <p class="label mb-1">Recaudación</p>
         <p class="tabular text-2xl leading-none font-semibold text-cacao-900">
           {{ money(total.sold) }}
         </p>
@@ -168,7 +168,7 @@ function verMovimientos(caja: Caja) {
                 <span v-if="caja.yo && !soloLaMia" class="text-xs text-piel-700">— eres tú</span>
               </div>
               <p class="mt-0.5 text-sm text-piel-700">
-                Vendió <span class="tabular font-semibold">{{ money(caja.sold) }}</span> en
+                Recaudó <span class="tabular font-semibold">{{ money(caja.sold) }}</span> en
                 <span class="tabular">{{ caja.portions }}</span> porciones
                 <template v-if="caja.pending > 0">
                   · le deben <span class="tabular text-tostado-600">{{ money(caja.pending) }}</span>
@@ -266,7 +266,7 @@ function verMovimientos(caja: Caja) {
               {{
                 panel.kind === "ingreso"
                   ? "El capital que se pone en la caja para comprar más productos y salir a vender."
-                  : "Lo que sale de la caja: comprar maní, pagar el traslado, guardar la ganancia."
+                  : "Lo que sale de la caja: comprar maní, pagar el traslado, guardar lo recaudado."
               }}
             </p>
           </div>
@@ -301,32 +301,36 @@ function verMovimientos(caja: Caja) {
         <li
           v-for="mov in movimientos"
           :key="mov._id"
-          class="card flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3"
+          class="card flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-3 sm:gap-x-4"
         >
           <span class="tabular text-sm text-piel-700">
             {{ shortDate(mov.createdAt) }} {{ time(mov.createdAt) }}
           </span>
 
-          <div class="min-w-0 flex-1">
+          <!-- El chip vive fuera del párrafo: si estuviera dentro, el recorte se lo comería. -->
+          <span
+            class="shrink-0 rounded-full px-2 py-0.5 text-[0.68rem] font-semibold whitespace-nowrap"
+            :class="
+              mov.kind === 'venta'
+                ? 'bg-brote/15 text-brote'
+                : mov.kind === 'retiro'
+                  ? 'bg-tostado-500/15 text-tostado-600'
+                  : mov.kind === 'anulacion'
+                    ? 'bg-quemado/12 text-quemado'
+                    : 'bg-piel-700/12 text-piel-800'
+            "
+          >
+            {{ etiquetas[mov.kind] }}
+          </span>
+
+          <div class="min-w-0 flex-1 basis-full sm:basis-auto">
             <p class="truncate text-sm text-cacao-900">
-              <span
-                class="mr-1.5 rounded-full px-2 py-0.5 text-[0.68rem] font-semibold"
-                :class="
-                  mov.kind === 'venta'
-                    ? 'bg-brote/15 text-brote'
-                    : mov.kind === 'retiro'
-                      ? 'bg-tostado-500/15 text-tostado-600'
-                      : mov.kind === 'anulacion'
-                        ? 'bg-quemado/12 text-quemado'
-                        : 'bg-piel-700/12 text-piel-800'
-                "
-              >
-                {{ etiquetas[mov.kind] }}
-              </span>
               <span v-if="!soloLaMia" class="font-semibold">{{ mov.userName }}</span>
-              <span v-if="mov.note" class="text-piel-700"> · {{ mov.note }}</span>
+              <span v-if="mov.note" class="text-piel-700">
+                <template v-if="!soloLaMia"> · </template>{{ mov.note }}
+              </span>
             </p>
-            <p v-if="mov.by" class="text-xs text-piel-700">lo anotó {{ mov.by }}</p>
+            <p v-if="mov.by" class="truncate text-xs text-piel-700">lo anotó {{ mov.by }}</p>
           </div>
 
           <div class="text-right">

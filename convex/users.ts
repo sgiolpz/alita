@@ -11,6 +11,7 @@ import {
 } from "./_generated/server";
 import { azarHex, derivar, requireAdmin } from "./auth";
 import { buscarCaja } from "./cash";
+import { pesos } from "./formato";
 
 const MINIMO = 4;
 
@@ -122,7 +123,26 @@ export const remove = mutation({
     const caja = await buscarCaja(ctx, userId);
     if (caja && caja.balance !== 0) {
       throw new ConvexError(
-        `${user.name} tiene plata en su caja. Retírala desde Ganancia antes de eliminar la cuenta.`,
+        `${user.name} tiene ${pesos(caja.balance)} en su caja. Retíralos desde Recaudación antes de eliminar la cuenta.`,
+      );
+    }
+
+    // Un fiado sin cobrar es plata del negocio que todavía está en la calle. Si la
+    // cuenta se borra, al cobrarlo la plata entraría a una caja que ya no existe.
+    const sinCobrar = (
+      await ctx.db
+        .query("sales")
+        .withIndex("by_paidAt", (q) => q.eq("paidAt", undefined))
+        .collect()
+    ).filter((venta) => venta.sellerId === userId);
+
+    if (sinCobrar.length > 0) {
+      const total = sinCobrar.reduce((suma, venta) => suma + venta.total, 0);
+      const uno = sinCobrar.length === 1;
+      const cuantos = uno ? "un fiado sin cobrar" : `${sinCobrar.length} fiados sin cobrar`;
+      const accion = uno ? "Cóbralo o anúlalo" : "Cóbralos o anúlalos";
+      throw new ConvexError(
+        `${user.name} tiene ${cuantos} por ${pesos(total)}. ${accion} desde Fiados antes de eliminar la cuenta.`,
       );
     }
     if (caja) await ctx.db.delete(caja._id);
@@ -136,12 +156,12 @@ export const remove = mutation({
 });
 
 /**
- * Nombra a los primeros administradores. Solo funciona mientras no haya ninguno,
- * así que sirve una vez por deployment y después se cierra sola.
+ * Nombra a los primeros administradores. Va como función interna: se corre desde la CLI
+ * una vez por deployment y no queda expuesta en internet.
  *
  *     npx convex run users:bootstrapAdmins '{"usernames":["sergio","ivanna"]}'
  */
-export const bootstrapAdmins = mutation({
+export const bootstrapAdmins = internalMutation({
   args: { usernames: v.array(v.string()) },
   handler: async (ctx, { usernames }) => {
     const todos = await ctx.db.query("users").collect();
