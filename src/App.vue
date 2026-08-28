@@ -53,8 +53,11 @@ const usuario = computed(
   () => sesion.data.value as { name: string; username: string; admin: boolean } | null | undefined,
 );
 
-// Nadie llega a Usuarios por la dirección si no administra.
 watch(usuario, (quien) => {
+  // En el teléfono se sale desde dentro del menú, así que la sesión se lo lleva consigo:
+  // si no, al volver a entrar la app aparecía con el menú desplegado.
+  if (!quien) menuAbierto.value = false;
+  // Nadie llega a Usuarios por la dirección si no administra.
   if (quien && !quien.admin && screen.value === "usuarios") screen.value = "ventas";
 });
 

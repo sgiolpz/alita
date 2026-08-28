@@ -29,6 +29,9 @@ export default defineSchema({
     ),
     quantity: v.number(), // positivo entra, negativo sale
     stockAfter: v.number(),
+    // Lo que se pagó por la tanda, cuando el movimiento es una entrada. Guardarlo aquí
+    // deja que después se calcule el costo de cada porción con el método que se elija.
+    cost: v.optional(v.number()),
     // Quién recibió la entrega o quién hizo la devolución.
     userId: v.optional(v.id("users")),
     note: v.optional(v.string()),

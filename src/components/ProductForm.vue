@@ -28,6 +28,7 @@ const blank = () => ({
   portionSize: PORCION_POR_DEFECTO.gramos,
   price: 1000,
   stock: 0,
+  costo: "" as number | "",
   minStock: 5,
 });
 
@@ -73,12 +74,19 @@ async function submit() {
     return;
   }
 
+  const pagado = form.costo === "" ? undefined : Math.round(Number(form.costo));
+  if (pagado !== undefined && (!Number.isFinite(pagado) || pagado < 0)) {
+    create.error.value = "Lo que pagaste tiene que ser un monto válido.";
+    return;
+  }
+
   const id = await create.run({
     name: form.name,
     portionType: form.portionType,
     portionSize: Number(form.portionSize),
     price: Number(form.price),
     stock: Number(form.stock),
+    cost: pagado,
     minStock: Number(form.minStock),
   });
   if (id) {
@@ -176,6 +184,19 @@ async function submit() {
             type="number"
             min="0"
             step="1"
+          />
+        </div>
+        <div v-if="!product && form.stock > 0">
+          <label class="label" for="pf-costo">Pagaste</label>
+          <input
+            id="pf-costo"
+            v-model="form.costo"
+            class="field tabular"
+            type="number"
+            min="0"
+            step="500"
+            inputmode="numeric"
+            placeholder="Opcional"
           />
         </div>
         <div>

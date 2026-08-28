@@ -2,13 +2,14 @@
 import { computed, ref } from "vue";
 import { api } from "../../convex/_generated/api";
 import { useQuery } from "../lib/convex";
-import { plural, shortDate, time } from "../lib/format";
+import { money, plural, shortDate, time } from "../lib/format";
 
 type Movimiento = {
   _id: string;
   kind: "entrada" | "ajuste" | "venta" | "entrega" | "devolucion";
   quantity: number;
   stockAfter: number;
+  cost?: number;
   userName: string | null;
   note?: string;
   createdAt: number;
@@ -81,6 +82,13 @@ function conQuien(mov: Movimiento) {
         </span>
 
         <span class="min-w-0 flex-1 truncate text-xs text-piel-700">
+          <template v-if="mov.cost !== undefined">
+            <span class="tabular font-semibold text-piel-800">{{ money(mov.cost) }}</span>
+            <template v-if="mov.quantity > 0">
+              ({{ money(Math.round(mov.cost / mov.quantity)) }} c/u)
+            </template>
+          </template>
+          <template v-if="mov.cost !== undefined && (conQuien(mov) || mov.note)"> · </template>
           <template v-if="conQuien(mov)">{{ conQuien(mov) }}</template>
           <template v-if="conQuien(mov) && mov.note"> · </template>
           <template v-if="mov.note">{{ mov.note }}</template>

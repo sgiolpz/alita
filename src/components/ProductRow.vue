@@ -35,6 +35,7 @@ const setActive = useMutation(api.products.setActive);
 
 const panel = ref<"none" | "agregar" | "ajustar" | "entregar" | "movimientos">("none");
 const amount = ref(12);
+const costo = ref<number | "">("");
 const counted = ref(props.product.stock);
 const note = ref("");
 
@@ -48,13 +49,21 @@ const state = computed(() => {
 function open(next: "agregar" | "ajustar" | "entregar" | "movimientos") {
   panel.value = panel.value === next ? "none" : next;
   counted.value = props.product.stock;
+  costo.value = "";
   note.value = "";
 }
 
 async function confirmAdd() {
+  const pagado = costo.value === "" ? undefined : Math.round(Number(costo.value));
+  if (pagado !== undefined && (!Number.isFinite(pagado) || pagado < 0)) {
+    addStock.error.value = "Lo que pagaste tiene que ser un monto válido.";
+    return;
+  }
+
   const stock = await addStock.run({
     productId: props.product._id as never,
     quantity: Number(amount.value),
+    cost: pagado,
     note: note.value || undefined,
   });
   if (stock !== undefined) {
@@ -182,6 +191,20 @@ async function archive() {
             step="1"
           />
         </div>
+        <div v-if="panel === 'agregar'" class="w-36">
+          <label class="label" :for="`costo-${product._id}`">Pagaste</label>
+          <input
+            :id="`costo-${product._id}`"
+            v-model="costo"
+            class="field tabular"
+            type="number"
+            min="0"
+            step="500"
+            inputmode="numeric"
+            placeholder="Opcional"
+          />
+        </div>
+
         <div v-if="panel === 'ajustar'" class="min-w-40 flex-1">
           <label class="label" :for="`note-${product._id}`">Nota</label>
           <input
@@ -201,6 +224,11 @@ async function archive() {
         </button>
         <button class="btn-ghost" type="button" @click="panel = 'none'">Cerrar</button>
       </div>
+      <p v-if="panel === 'agregar'" class="mt-3 text-xs text-piel-700">
+        Lo que te costó esta tanda. Sirve para saber después cuánto ganas con cada porción; si no lo
+        sabes ahora, déjalo en blanco.
+      </p>
+
       <p v-if="addStock.error.value || setStock.error.value" class="mt-3 text-sm text-quemado">
         {{ addStock.error.value || setStock.error.value }}
       </p>

@@ -119,6 +119,16 @@ La app se puede instalar en la pantalla de inicio: trae `manifest.webmanifest` y
 abre en pantalla completa sin barra del navegador. Los íconos se generan desde `public/favicon.png`;
 si algún día hay una versión más grande de la ilustración, conviene rehacerlos desde ahí.
 
+## Lo que costó cada tanda
+
+Al agregar stock —y al crear un producto con stock inicial— se puede anotar **cuánto se pagó por esa
+tanda**. El dato queda en el movimiento de bodega, junto a las porciones que entraron, y con eso cada
+porción sabe lo que valió.
+
+Es opcional: si no se sabe en el momento, se deja en blanco. Pero conviene anotarlo desde ya, porque
+los informes de ganancia que se hagan más adelante solo podrán contar desde el día en que el dato
+empezó a existir.
+
 ## Mantenimiento
 
 Funciones internas, se corren desde la CLI y no están expuestas en internet:

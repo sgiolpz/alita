@@ -28,6 +28,7 @@ export const create = mutation({
     price: v.number(),
     stock: v.number(),
     minStock: v.number(),
+    cost: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     await requireAdmin(ctx, args.token);
@@ -37,6 +38,7 @@ export const create = mutation({
     if (args.portionSize <= 0) throw new ConvexError("La porción debe ser mayor que cero.");
     if (args.price < 0) throw new ConvexError("El precio no puede ser negativo.");
     if (args.stock < 0 || args.minStock < 0) throw new ConvexError("El stock no puede ser negativo.");
+    exigirCosto(args.cost);
 
     const now = Date.now();
     const productId = await ctx.db.insert("products", {
@@ -56,6 +58,7 @@ export const create = mutation({
         kind: "entrada",
         quantity: args.stock,
         stockAfter: args.stock,
+        cost: args.cost,
         note: "Stock inicial",
         createdAt: now,
       });
@@ -94,12 +97,14 @@ export const addStock = mutation({
     token: v.string(),
     productId: v.id("products"),
     quantity: v.number(),
+    cost: v.optional(v.number()),
     note: v.optional(v.string()),
   },
-  handler: async (ctx, { token, productId, quantity, note }) => {
+  handler: async (ctx, { token, productId, quantity, cost, note }) => {
     await requireAdmin(ctx, token);
 
     if (quantity <= 0) throw new ConvexError("Ingresa una cantidad mayor que cero.");
+    exigirCosto(cost);
     const product = await ctx.db.get(productId);
     if (!product) throw new ConvexError("Ese producto ya no existe.");
 
@@ -110,6 +115,7 @@ export const addStock = mutation({
       kind: "entrada",
       quantity,
       stockAfter,
+      cost,
       note,
       createdAt: Date.now(),
     });
@@ -159,6 +165,14 @@ export const setActive = mutation({
   },
 });
 
+/** Lo que se pagó por una tanda: opcional, pero si viene tiene que ser plata de verdad. */
+function exigirCosto(cost: number | undefined) {
+  if (cost === undefined) return;
+  if (!Number.isInteger(cost) || cost < 0) {
+    throw new ConvexError("Lo que pagaste tiene que ser un monto entero, sin centavos.");
+  }
+}
+
 /** La historia de un producto en la bodega: qué entró, qué se ajustó y a quién se entregó. */
 export const moves = query({
   args: { token: v.string(), productId: v.id("products"), limit: v.optional(v.number()) },
@@ -186,6 +200,7 @@ export const moves = query({
         kind: m.kind,
         quantity: m.quantity,
         stockAfter: m.stockAfter,
+        cost: m.cost,
         // Solo las entregas y devoluciones tienen a alguien del otro lado.
         userName: m.userId ? (nombres.get(m.userId) ?? "Cuenta eliminada") : null,
         note: m.note,
