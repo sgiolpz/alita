@@ -2,8 +2,9 @@
 import { computed, ref } from "vue";
 import { api } from "../../convex/_generated/api";
 import { useMutation } from "../lib/convex";
-import { money } from "../lib/format";
+import { money, plural } from "../lib/format";
 import DeliveryPanel from "./DeliveryPanel.vue";
+import ProductMoves from "./ProductMoves.vue";
 import StockGauge from "./StockGauge.vue";
 
 type Product = {
@@ -32,7 +33,7 @@ const addStock = useMutation(api.products.addStock);
 const setStock = useMutation(api.products.setStock);
 const setActive = useMutation(api.products.setActive);
 
-const panel = ref<"none" | "agregar" | "ajustar" | "entregar">("none");
+const panel = ref<"none" | "agregar" | "ajustar" | "entregar" | "movimientos">("none");
 const amount = ref(12);
 const counted = ref(props.product.stock);
 const note = ref("");
@@ -44,7 +45,7 @@ const state = computed(() => {
   return { label: "Surtido", class: "bg-brote/15 text-brote" };
 });
 
-function open(next: "agregar" | "ajustar" | "entregar") {
+function open(next: "agregar" | "ajustar" | "entregar" | "movimientos") {
   panel.value = panel.value === next ? "none" : next;
   counted.value = props.product.stock;
   note.value = "";
@@ -58,7 +59,8 @@ async function confirmAdd() {
   });
   if (stock !== undefined) {
     panel.value = "none";
-    emit("done", `Entraron ${amount.value} porciones de ${props.product.name}.`);
+    const cuantas = plural(amount.value, "porción", "porciones");
+    emit("done", `${amount.value === 1 ? "Entró" : "Entraron"} ${amount.value} ${cuantas} de ${props.product.name}.`);
   }
 }
 
@@ -70,7 +72,7 @@ async function confirmAdjust() {
   });
   if (stock !== undefined) {
     panel.value = "none";
-    emit("done", `${props.product.name} quedó en ${stock} porciones.`);
+    emit("done", `${props.product.name} quedó en ${stock} ${plural(stock, "porción", "porciones")}.`);
   }
 }
 
@@ -118,6 +120,9 @@ async function archive() {
           <button class="btn-ghost text-sm" type="button" @click="open('entregar')">Entregar</button>
           <button class="btn-ghost text-sm" type="button" @click="open('ajustar')">Ajustar conteo</button>
           <button class="btn-ghost text-sm" type="button" @click="emit('edit', product)">Editar</button>
+          <button class="btn-ghost text-sm" type="button" @click="open('movimientos')">
+            {{ panel === "movimientos" ? "Ocultar movimientos" : "Ver movimientos" }}
+          </button>
           <button class="btn-ghost text-sm" type="button" @click="archive">Archivar</button>
         </div>
 
@@ -134,8 +139,14 @@ async function archive() {
       </p>
     </div>
 
+    <ProductMoves
+      v-if="panel === 'movimientos'"
+      :product-id="product._id"
+      :por-unidad="product.portionType === 'unidad'"
+    />
+
     <DeliveryPanel
-      v-if="panel === 'entregar'"
+      v-else-if="panel === 'entregar'"
       :product="product"
       :holders="holders"
       @done="

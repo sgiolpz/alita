@@ -46,7 +46,7 @@ src/
   lib/format.ts moneda CLP, horas, rango del día, etiquetas de porción
   components/   LoginScreen, SalesScreen, InventoryScreen, DebtsScreen,
                 CalculatorScreen, AdminScreen, DeliveryPanel, CustomerField,
-                ProductForm, ProductRow, StockGauge
+                ProductForm, ProductRow, ProductMoves, StockGauge
 ```
 
 ## Cómo se cuenta el stock
@@ -58,7 +58,9 @@ La tabla `holdings` es lo que **lleva cada persona**, y de ahí sale el descuent
 tiene una porción encima no puede venderla, por mucho que la bodega esté llena.
 
 La bodega baja solo cuando se entrega, y sube cuando entra una tanda o alguien devuelve lo que no
-vendió. Esos movimientos quedan en `stockMoves` con el stock resultante y con a quién se entregó.
+vendió. Esos movimientos quedan en `stockMoves` con el stock resultante y con a quién se entregó, y
+se leen desde el botón **Ver movimientos** de cada producto: ahí está su historia completa, desde el
+stock inicial hasta la última entrega.
 Anular una venta devuelve las porciones a quien vendió, que es de donde salieron.
 
 ## Desplegar en Vercel
@@ -110,6 +112,24 @@ npx convex run users:bootstrapAdmins '{"usernames":["sergio","ivanna"]}' --prod
 desde la CLI y no están expuestas en internet. La bodega —crear productos, cambiar precios, mover
 stock y archivar— y las entregas también son solo de quien administra. Cobrar o anular una venta lo
 hace quien la hizo, o quien administra.
+
+## En el teléfono
+
+La app se puede instalar en la pantalla de inicio: trae `manifest.webmanifest` y sus íconos, y
+abre en pantalla completa sin barra del navegador. Los íconos se generan desde `public/favicon.png`;
+si algún día hay una versión más grande de la ilustración, conviene rehacerlos desde ahí.
+
+## Mantenimiento
+
+Funciones internas, se corren desde la CLI y no están expuestas en internet:
+
+```bash
+npx convex run cash:recalcular          # rehace las cajas desde las ventas
+npx convex run users:limpiarHuerfanos   # barre cajas y cargas de cuentas borradas
+```
+
+`limpiarHuerfanos` no toca una caja con plata ni una carga con stock: las informa para que alguien
+decida, porque esas dos cosas existen fuera de la aplicación y borrarlas solo las escondería.
 
 ## Fiado
 

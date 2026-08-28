@@ -111,12 +111,18 @@ export const recentDays = query({
       fiado: number;
     }[] = [];
 
+    // Se recorre un día de más solo para saber si queda historia hacia atrás.
+    let hayMas = false;
+
     for await (const sale of ctx.db.query("sales").withIndex("by_createdAt").order("desc")) {
       const day = diaLocal(sale.createdAt, tzOffsetMinutes);
       let jornada = jornadas.at(-1);
 
       if (jornada?.day !== day) {
-        if (jornadas.length >= days) break;
+        if (jornadas.length >= days) {
+          hayMas = true;
+          break;
+        }
         jornada = { day, sales: [], total: 0, portions: 0, fiado: 0 };
         jornadas.push(jornada);
       }
@@ -127,7 +133,7 @@ export const recentDays = query({
       if (sale.customer && !sale.paidAt) jornada.fiado += sale.total;
     }
 
-    return jornadas;
+    return { jornadas, hayMas };
   },
 });
 

@@ -2,7 +2,7 @@
 import { computed, ref } from "vue";
 import { api } from "../../convex/_generated/api";
 import { useMutation, useQuery } from "../lib/convex";
-import { dayLabel, money, time } from "../lib/format";
+import { dayLabel, money, plural, time } from "../lib/format";
 import CustomerField from "./CustomerField.vue";
 
 type Product = {
@@ -19,10 +19,12 @@ const emit = defineEmits<{ toast: [message: string] }>();
 // Solo se vende lo que uno lleva encima, no todo el catálogo.
 const products = useQuery(api.holdings.mine, {});
 // El desfase del navegador decide dónde corta cada día para quien está vendiendo.
-const historial = useQuery(api.sales.recentDays, {
-  days: 2,
+// El historial parte en dos días y crece de a dos cuando se pide más.
+const dias = ref(2);
+const historial = useQuery(api.sales.recentDays, () => ({
+  days: dias.value,
   tzOffsetMinutes: new Date().getTimezoneOffset(),
-});
+}));
 const yo = useQuery(api.auth.me, {});
 const registerSale = useMutation(api.sales.create);
 const removeSale = useMutation(api.sales.remove);
@@ -58,7 +60,10 @@ const quien = computed(() => yo.data.value as { _id: string; admin: boolean } | 
 const esMia = (sale: Sale) =>
   quien.value?.admin === true || (!!sale.sellerId && sale.sellerId === quien.value?._id);
 
-const jornadas = computed<Jornada[]>(() => (historial.data.value as Jornada[] | undefined) ?? []);
+const resumenHistorial = computed(
+  () => historial.data.value as { jornadas: Jornada[]; hayMas: boolean } | undefined,
+);
+const jornadas = computed<Jornada[]>(() => resumenHistorial.value?.jornadas ?? []);
 
 const catalog = computed<Product[]>(() => (products.data.value ?? []) as Product[]);
 const visible = computed(() => {
@@ -212,7 +217,9 @@ async function cancelSale(saleId: string) {
         <div class="card overflow-hidden">
           <div class="flex items-baseline justify-between border-b border-arena-200 px-5 py-4">
             <h2 class="font-display text-xl font-bold text-cacao-900">Esta venta</h2>
-            <span class="tabular text-sm text-piel-700">{{ count }} porciones</span>
+            <span class="tabular text-sm text-piel-700">
+            {{ count }} {{ plural(count, "porción", "porciones") }}
+          </span>
           </div>
 
           <ul v-if="lines.length" class="divide-y divide-arena-100">
@@ -322,7 +329,8 @@ async function cancelSale(saleId: string) {
               <span class="tabular font-semibold text-cacao-900">{{ money(jornada.total) }}</span>
               en {{ jornada.sales.length }}
               {{ jornada.sales.length === 1 ? "venta" : "ventas" }} ·
-              <span class="tabular">{{ jornada.portions }}</span> porciones
+              <span class="tabular">{{ jornada.portions }}</span>
+              {{ plural(jornada.portions, "porción", "porciones") }}
               <template v-if="jornada.fiado > 0">
                 · <span class="tabular text-tostado-600">{{ money(jornada.fiado) }}</span> fiado
               </template>
@@ -372,14 +380,20 @@ async function cancelSale(saleId: string) {
         </div>
       </div>
 
-      <p
-        v-else-if="historial.loading.value"
-        class="card px-4 py-6 text-center text-sm text-piel-700"
-      >
+      <div v-if="resumenHistorial?.hayMas" class="mt-4 text-center">
+        <button class="btn-ghost text-sm" type="button" @click="dias += 2">
+          Ver días anteriores
+        </button>
+      </div>
+
+      <p v-if="!jornadas.length && historial.loading.value" class="card px-4 py-6 text-center text-sm text-piel-700">
         Cargando el historial…
       </p>
 
-      <p v-else class="card px-4 py-6 text-center text-sm text-piel-700">
+      <p
+        v-else-if="!jornadas.length"
+        class="card px-4 py-6 text-center text-sm text-piel-700"
+      >
         Todavía no hay ventas registradas. La primera aparece aquí apenas la registres.
       </p>
 

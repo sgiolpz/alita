@@ -6,6 +6,9 @@ const fechaLarga = new Intl.DateTimeFormat("es-CL", {
 });
 
 export { pesos as money } from "../../convex/formato";
+
+/** La palabra que corresponde: uno o varios. `plural(1, "porción", "porciones")`. */
+export const plural = (n: number, uno: string, varios: string) => (n === 1 ? uno : varios);
 export const time = (ms: number) => hora.format(new Date(ms));
 export const longDate = (ms: number) => fechaLarga.format(new Date(ms));
 

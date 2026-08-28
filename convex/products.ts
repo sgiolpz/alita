@@ -159,15 +159,38 @@ export const setActive = mutation({
   },
 });
 
+/** La historia de un producto en la bodega: qué entró, qué se ajustó y a quién se entregó. */
 export const moves = query({
   args: { token: v.string(), productId: v.id("products"), limit: v.optional(v.number()) },
   handler: async (ctx, { token, productId, limit }) => {
     await requireUser(ctx, token);
+    const cuantos = Math.min(Math.max(Math.round(limit ?? 20), 1), 200);
 
-    return await ctx.db
+    // Uno de más para saber si queda historia hacia atrás.
+    const traidos = await ctx.db
       .query("stockMoves")
       .withIndex("by_product", (q) => q.eq("productId", productId))
       .order("desc")
-      .take(limit ?? 20);
+      .take(cuantos + 1);
+
+    const hayMas = traidos.length > cuantos;
+    const moves = hayMas ? traidos.slice(0, cuantos) : traidos;
+
+    const users = await ctx.db.query("users").collect();
+    const nombres = new Map(users.map((u) => [u._id as string, u.name]));
+
+    return {
+      hayMas,
+      movimientos: moves.map((m) => ({
+        _id: m._id,
+        kind: m.kind,
+        quantity: m.quantity,
+        stockAfter: m.stockAfter,
+        // Solo las entregas y devoluciones tienen a alguien del otro lado.
+        userName: m.userId ? (nombres.get(m.userId) ?? "Cuenta eliminada") : null,
+        note: m.note,
+        createdAt: m.createdAt,
+      })),
+    };
   },
 });

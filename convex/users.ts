@@ -213,6 +213,64 @@ export const guardarClave = internalMutation({
   },
 });
 
+/**
+ * Barre lo que queda de cuentas borradas: su caja vacía y el stock que ya no lleva
+ * nadie. Se corre desde la CLI cuando haga falta.
+ *
+ *     npx convex run users:limpiarHuerfanos
+ *
+ * Una caja con plata adentro no se toca: ese dinero existe fuera de la aplicación y
+ * borrarlo solo lo escondería. Se informa para que alguien decida qué hacer.
+ */
+export const limpiarHuerfanos = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const users = await ctx.db.query("users").collect();
+    const vivos = new Set(users.map((u) => u._id as string));
+
+    const cajasBorradas: string[] = [];
+    const conPlata: { userId: string; balance: number }[] = [];
+    for (const caja of await ctx.db.query("cashBoxes").collect()) {
+      if (vivos.has(caja.userId)) continue;
+      if (caja.balance !== 0) {
+        conPlata.push({ userId: caja.userId, balance: caja.balance });
+        continue;
+      }
+      await ctx.db.delete(caja._id);
+      cajasBorradas.push(caja.userId);
+    }
+
+    let cargasBorradas = 0;
+    const conStock: { userId: string; stock: number }[] = [];
+    for (const carga of await ctx.db.query("holdings").collect()) {
+      if (vivos.has(carga.userId)) continue;
+      if (carga.stock > 0) {
+        conStock.push({ userId: carga.userId, stock: carga.stock });
+        continue;
+      }
+      await ctx.db.delete(carga._id);
+      cargasBorradas += 1;
+    }
+
+    // Las cargas en cero de cuentas vivas tampoco dicen nada: son filas de relleno.
+    let vaciasBorradas = 0;
+    for (const carga of await ctx.db.query("holdings").collect()) {
+      if (!vivos.has(carga.userId) || carga.stock !== 0) continue;
+      await ctx.db.delete(carga._id);
+      vaciasBorradas += 1;
+    }
+
+    return {
+      cajasBorradas: cajasBorradas.length,
+      cargasBorradas,
+      vaciasBorradas,
+      // Lo que no se tocó, porque tiene algo dentro.
+      cajasConPlata: conPlata,
+      cargasConStock: conStock,
+    };
+  },
+});
+
 /** No dejar el sistema sin nadie que pueda administrarlo. */
 async function exigirOtroAdmin(ctx: MutationCtx, userId: Id<"users">) {
   const admins = (await ctx.db.query("users").collect()).filter((u) => u.admin === true);

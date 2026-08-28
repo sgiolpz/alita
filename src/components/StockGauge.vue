@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, useId } from "vue";
+import { plural } from "../lib/format";
 
 const props = defineProps<{
   /** Porciones disponibles. */
@@ -34,7 +35,7 @@ function alto(valor: number) {
 
 <template>
   <!-- El círculo se llena con lo que queda; la línea punteada es el nivel de reposición. -->
-  <svg viewBox="0 0 70 70" class="h-auto w-full" role="img" :aria-label="`${stock} porciones`">
+  <svg viewBox="0 0 70 70" class="h-auto w-full" role="img" :aria-label="`${stock} ${plural(stock, 'porción', 'porciones')}`">
     <defs>
       <clipPath :id="clipId">
         <circle :cx="CENTRO" :cy="CENTRO" :r="RADIO" />

@@ -156,20 +156,24 @@ export const movimientos = query({
     const quien = await requireUser(ctx, token);
     // Quien no administra solo mira lo suyo, pida lo que pida.
     const caja = quien.admin === true ? userId : quien._id;
-    const cuantos = Math.min(Math.max(Math.round(limit ?? 25), 1), 100);
+    const cuantos = Math.min(Math.max(Math.round(limit ?? 25), 1), 500);
 
-    const moves = caja
+    // Se pide uno de más: si aparece, es que queda historia más atrás.
+    const traidos = caja
       ? await ctx.db
           .query("cashMoves")
           .withIndex("by_user", (q) => q.eq("userId", caja))
           .order("desc")
-          .take(cuantos)
-      : await ctx.db.query("cashMoves").withIndex("by_createdAt").order("desc").take(cuantos);
+          .take(cuantos + 1)
+      : await ctx.db.query("cashMoves").withIndex("by_createdAt").order("desc").take(cuantos + 1);
+
+    const hayMas = traidos.length > cuantos;
+    const moves = hayMas ? traidos.slice(0, cuantos) : traidos;
 
     const users = await ctx.db.query("users").collect();
     const nombres = new Map(users.map((u) => [u._id as string, u.name]));
 
-    return moves.map((m) => ({
+    const movimientos = moves.map((m) => ({
       _id: m._id,
       userId: m.userId,
       userName: nombres.get(m.userId) ?? "Cuenta eliminada",
@@ -180,6 +184,8 @@ export const movimientos = query({
       note: m.note,
       createdAt: m.createdAt,
     }));
+
+    return { movimientos, hayMas };
   },
 });
 

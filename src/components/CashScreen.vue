@@ -2,7 +2,7 @@
 import { computed, ref } from "vue";
 import { api } from "../../convex/_generated/api";
 import { useMutation, useQuery } from "../lib/convex";
-import { money, shortDate, time } from "../lib/format";
+import { money, plural, shortDate, time } from "../lib/format";
 
 type Caja = {
   userId: string;
@@ -38,9 +38,11 @@ const emit = defineEmits<{ toast: [message: string] }>();
 const filtro = ref<string | null>(null);
 
 const resumen = useQuery(api.cash.resumen, {});
+// La bitácora parte en 30 y crece de a 30 cuando se pide más.
+const cuantos = ref(30);
 const historial = useQuery(api.cash.movimientos, () => ({
   userId: (filtro.value ?? undefined) as never,
-  limit: 30,
+  limit: cuantos.value,
 }));
 const mover = useMutation(api.cash.mover);
 
@@ -57,9 +59,10 @@ const total = computed<Total>(
       pending: 0,
     },
 );
-const movimientos = computed<Movimiento[]>(
-  () => (historial.data.value as Movimiento[] | undefined) ?? [],
+const bitacora = computed(
+  () => historial.data.value as { movimientos: Movimiento[]; hayMas: boolean } | undefined,
 );
+const movimientos = computed<Movimiento[]>(() => bitacora.value?.movimientos ?? []);
 // Quien no administra ve solo su caja, así que los títulos le hablan de tú.
 const soloLaMia = computed(() => datos.value !== undefined && !datos.value.admin);
 
@@ -114,6 +117,7 @@ async function guardar(caja: Caja) {
 
 function verMovimientos(caja: Caja) {
   filtro.value = filtro.value === caja.userId ? null : caja.userId;
+  cuantos.value = 30;
 }
 </script>
 
@@ -133,7 +137,8 @@ function verMovimientos(caja: Caja) {
           {{ money(total.sold) }}
         </p>
         <p class="mt-1 text-xs text-piel-700">
-          <span class="tabular">{{ total.portions }}</span> porciones cobradas
+          <span class="tabular">{{ total.portions }}</span>
+          {{ plural(total.portions, "porción cobrada", "porciones cobradas") }}
         </p>
       </div>
       <div class="card px-4 py-3">
@@ -169,7 +174,8 @@ function verMovimientos(caja: Caja) {
               </div>
               <p class="mt-0.5 text-sm text-piel-700">
                 Recaudó <span class="tabular font-semibold">{{ money(caja.sold) }}</span> en
-                <span class="tabular">{{ caja.portions }}</span> porciones
+                <span class="tabular">{{ caja.portions }}</span>
+                {{ plural(caja.portions, "porción", "porciones") }}
                 <template v-if="caja.pending > 0">
                   · le deben <span class="tabular text-tostado-600">{{ money(caja.pending) }}</span>
                 </template>
@@ -345,11 +351,20 @@ function verMovimientos(caja: Caja) {
         </li>
       </ul>
 
-      <p v-else-if="historial.loading.value" class="card p-8 text-center text-piel-700">
+      <div v-if="bitacora?.hayMas" class="mt-4 text-center">
+        <button class="btn-ghost text-sm" type="button" @click="cuantos += 30">
+          Ver movimientos anteriores
+        </button>
+      </div>
+
+      <p
+        v-if="!movimientos.length && historial.loading.value"
+        class="card p-8 text-center text-piel-700"
+      >
         Cargando los movimientos…
       </p>
 
-      <div v-else class="card p-8 text-center">
+      <div v-else-if="!movimientos.length" class="card p-8 text-center">
         <p class="font-display text-lg font-bold text-cacao-900">Todavía no se mueve nada</p>
         <p class="mt-1 text-sm text-piel-700">
           Cada venta cobrada entra sola a la caja de quien vendió. Lo demás —la plata que se pone
