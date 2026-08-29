@@ -116,8 +116,16 @@ hace quien la hizo, o quien administra.
 ## En el teléfono
 
 La app se puede instalar en la pantalla de inicio: trae `manifest.webmanifest` y sus íconos, y
-abre en pantalla completa sin barra del navegador. Los íconos se generan desde `public/favicon.png`;
-si algún día hay una versión más grande de la ilustración, conviene rehacerlos desde ahí.
+abre en pantalla completa sin barra del navegador.
+
+## El logo
+
+El original está en `design/alita-logo.jpeg` —fuera de `public/`, para que no se suba en cada
+despliegue— y de ahí salen los cuatro archivos que sí se sirven: `public/alita.png` (con fondo
+transparente, el que se ve en la cabecera y en el login), `public/favicon.png` y los dos
+`public/icono-*.png` del manifest. Estos tres últimos llevan fondo claro a propósito: el dibujo es
+negro y ni la pestaña del navegador ni la pantalla de inicio garantizan algo claro detrás. Si algún
+día cambia la ilustración, se reemplaza el original y se rehacen los cuatro desde ahí.
 
 ## Lo que costó cada tanda
 
