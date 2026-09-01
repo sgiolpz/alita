@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, nextTick, ref } from "vue";
 import { api } from "../../convex/_generated/api";
 import { useMutation, useQuery } from "../lib/convex";
 import { money } from "../lib/format";
@@ -43,9 +43,11 @@ const visible = computed(() => {
 type Holder = { productId: string; userId: string; userName: string; stock: number };
 
 const holders = computed<Holder[]>(() => (reparto.data.value as Holder[] | undefined) ?? []);
-const esAdmin = computed(
-  () => (yo.data.value as { admin: boolean } | null | undefined)?.admin === true,
+const cuenta = computed(
+  () => (yo.data.value as { _id: string; admin: boolean } | null | undefined) ?? null,
 );
+const esAdmin = computed(() => cuenta.value?.admin === true);
+const miId = computed(() => cuenta.value?._id ?? null);
 
 /** Quién lleva qué, agrupado por producto para repartirlo entre las filas. */
 const porProducto = computed(() => {
@@ -65,9 +67,12 @@ const portions = computed(() => active.value.reduce((n, p) => n + p.stock, 0));
 const value = computed(() => active.value.reduce((n, p) => n + p.stock * p.price, 0));
 const toRestock = computed(() => active.value.filter((p) => p.stock <= p.minStock));
 
+// En móvil el formulario queda debajo de la lista, así que hay que ir a buscarlo.
+const formulario = ref<HTMLElement | null>(null);
+
 function startEdit(product: Product) {
   editing.value = product;
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  nextTick(() => formulario.value?.scrollIntoView({ behavior: "smooth", block: "start" }));
 }
 
 async function restore(product: Product) {
@@ -79,13 +84,13 @@ async function restore(product: Product) {
 
 <template>
   <div class="space-y-6">
-    <section class="grid grid-cols-2 gap-3 lg:grid-cols-5">
+    <!-- En móvil el resumen estorba: lo que se busca ahí es la lista. -->
+    <section class="hidden gap-3 lg:grid lg:grid-cols-4">
       <div v-for="stat in [
           { label: 'Productos', value: String(active.length), hint: 'en catálogo' },
           { label: 'En bodega', value: String(portions), hint: 'sin repartir' },
           { label: 'Repartido', value: String(repartido), hint: 'en manos de la gente' },
           { label: 'Valor', value: money(value), hint: 'a precio de venta' },
-          { label: 'Por reponer', value: String(toRestock.length), hint: 'bajo el aviso' },
         ]" :key="stat.label" class="card px-4 py-3">
         <p class="label mb-1">{{ stat.label }}</p>
         <p class="tabular text-2xl leading-none font-semibold text-cacao-900">{{ stat.value }}</p>
@@ -106,12 +111,33 @@ async function restore(product: Product) {
           />
         </div>
 
-        <p
+        <details
           v-if="toRestock.length"
-          class="mb-3 rounded-xl border border-tostado-500/30 bg-tostado-500/10 px-4 py-3 text-sm text-piel-800"
+          class="group mb-3 rounded-xl border border-tostado-500/30 bg-tostado-500/10 text-sm text-piel-800"
         >
-          Hay que reponer: <strong>{{ toRestock.map((p) => p.name).join(", ") }}</strong>.
-        </p>
+          <summary
+            class="flex cursor-pointer list-none items-center gap-2 px-4 py-3 font-semibold [&::-webkit-details-marker]:hidden"
+          >
+            <span class="flex-1">
+              Hay que reponer
+              <span class="tabular">{{ toRestock.length }}</span>
+              {{ toRestock.length === 1 ? "producto" : "productos" }}
+            </span>
+            <span aria-hidden="true" class="text-tostado-600 transition-transform group-open:rotate-180">▾</span>
+          </summary>
+          <ul class="border-t border-tostado-500/20 px-4 py-2">
+            <li
+              v-for="producto in toRestock"
+              :key="producto._id"
+              class="flex items-center justify-between gap-3 py-1"
+            >
+              <span>{{ producto.name }}</span>
+              <span class="tabular text-xs text-piel-700">
+                quedan {{ producto.stock }} · aviso desde {{ producto.minStock }}
+              </span>
+            </li>
+          </ul>
+        </details>
 
         <ul v-if="visible.length" class="space-y-3">
           <ProductRow
@@ -120,6 +146,7 @@ async function restore(product: Product) {
             :product="product"
             :scale="scale"
             :holders="porProducto.get(product._id) ?? []"
+            :mi-id="miId"
             :admin="esAdmin"
             @edit="startEdit"
             @done="emit('toast', $event)"
@@ -162,7 +189,7 @@ async function restore(product: Product) {
         </section>
       </section>
 
-      <aside v-if="esAdmin" class="order-1 lg:order-2">
+      <aside v-if="esAdmin" ref="formulario" class="order-1 lg:order-2">
         <div class="lg:sticky lg:top-6">
           <ProductForm
             :product="editing"

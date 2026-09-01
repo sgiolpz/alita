@@ -28,6 +28,7 @@ const props = defineProps<{
   scale: number;
   holders: Holder[];
   admin: boolean;
+  miId: string | null;
 }>();
 const emit = defineEmits<{ edit: [product: Product]; done: [message: string] }>();
 
@@ -35,8 +36,8 @@ const addStock = useMutation(api.products.addStock);
 const setStock = useMutation(api.products.setStock);
 const setActive = useMutation(api.products.setActive);
 
-const panel = ref<"none" | "agregar" | "ajustar" | "entregar" | "movimientos">("none");
-const amount = ref(12);
+const panel = ref<"none" | "agregar" | "ajustar" | "entregar" | "movimientos" | "archivar">("none");
+const amount = ref(10);
 const costo = ref<number | "">("");
 const counted = ref(props.product.stock);
 const note = ref("");
@@ -48,7 +49,22 @@ const state = computed(() => {
   return { label: "Surtido", class: "bg-brote/15 text-brote" };
 });
 
-function open(next: "agregar" | "ajustar" | "entregar" | "movimientos") {
+/** Lo propio va primero: es lo que uno viene a buscar. */
+const repartido = computed(() =>
+  [...props.holders].sort((a, b) => {
+    if (a.userId === props.miId) return -1;
+    if (b.userId === props.miId) return 1;
+    return b.stock - a.stock;
+  }),
+);
+/** Lo escrito es por porción; esto es lo que sale por toda la tanda. */
+const totalTanda = computed(() =>
+  costo.value === "" ? 0 : Math.round(Number(costo.value)) * Number(amount.value),
+);
+
+const loMio = computed(() => props.holders.find((h) => h.userId === props.miId)?.stock ?? 0);
+
+function open(next: "agregar" | "ajustar" | "entregar" | "movimientos" | "archivar") {
   panel.value = panel.value === next ? "none" : next;
   counted.value = props.product.stock;
   costo.value = "";
@@ -56,8 +72,8 @@ function open(next: "agregar" | "ajustar" | "entregar" | "movimientos") {
 }
 
 async function confirmAdd() {
-  const pagado = costo.value === "" ? undefined : Math.round(Number(costo.value));
-  if (pagado !== undefined && (!Number.isFinite(pagado) || pagado < 0)) {
+  const unitario = costo.value === "" ? undefined : Math.round(Number(costo.value));
+  if (unitario !== undefined && (!Number.isFinite(unitario) || unitario < 0)) {
     addStock.error.value = "Lo que pagaste tiene que ser un monto válido.";
     return;
   }
@@ -65,7 +81,8 @@ async function confirmAdd() {
   const stock = await addStock.run({
     productId: props.product._id as never,
     quantity: Number(amount.value),
-    cost: pagado,
+    // Se escribe el precio de una porción, pero se guarda lo que costó toda la tanda.
+    cost: unitario === undefined ? undefined : unitario * Number(amount.value),
     note: note.value || undefined,
   });
   if (stock !== undefined) {
@@ -90,6 +107,7 @@ async function confirmAdjust() {
 async function archive() {
   const hecho = await setActive.run({ productId: props.product._id as never, active: false });
   if (hecho === undefined) return;
+  panel.value = "none";
   emit("done", `${props.product.name} salió del catálogo.`);
 }
 </script>
@@ -111,18 +129,26 @@ async function archive() {
           <span class="rounded-full px-2 py-0.5 text-[0.68rem] font-semibold" :class="state.class">
             {{ state.label }}
           </span>
+          <span
+            v-if="loMio"
+            class="rounded-full bg-brote/15 px-2 py-0.5 text-[0.68rem] font-semibold text-brote"
+          >
+            Tienes <span class="tabular">{{ loMio }}</span>
+          </span>
         </div>
         <p class="mt-1 text-sm text-piel-700">
           {{ product.portionLabel }} · <span class="tabular">{{ money(product.price) }}</span> por porción ·
           aviso desde <span class="tabular">{{ product.minStock }}</span>
         </p>
 
-        <p v-if="holders.length" class="mt-1.5 text-sm text-piel-800">
+        <p v-if="repartido.length" class="mt-1.5 text-sm text-piel-800">
           <span class="label mb-0 mr-1 inline">Repartido</span>
-          <span v-for="(quien, i) in holders" :key="quien.userId">
+          <span v-for="(quien, i) in repartido" :key="quien.userId">
             <template v-if="i > 0"> · </template>
-            {{ quien.userName }}
-            <span class="tabular font-semibold">{{ quien.stock }}</span>
+            <span :class="quien.userId === miId ? 'font-semibold text-brote' : ''">
+              {{ quien.userName }}
+              <span class="tabular font-semibold">{{ quien.stock }}</span>
+            </span>
           </span>
         </p>
 
@@ -134,7 +160,7 @@ async function archive() {
           <button class="btn-ghost text-sm" type="button" @click="open('movimientos')">
             {{ panel === "movimientos" ? "Ocultar movimientos" : "Ver movimientos" }}
           </button>
-          <button class="btn-ghost text-sm" type="button" @click="archive">Archivar</button>
+          <button class="btn-ghost text-sm" type="button" @click="open('archivar')">Archivar</button>
         </div>
 
         <p v-if="admin && setActive.error.value" class="mt-2 text-sm text-quemado">
@@ -168,6 +194,24 @@ async function archive() {
       @cerrar="panel = 'none'"
     />
 
+    <div v-else-if="panel === 'archivar'" class="border-t border-arena-200 bg-arena-50 p-4">
+      <p class="text-sm text-piel-800">
+        ¿Archivar <strong>{{ product.name }}</strong>? Sale del catálogo y deja de aparecer en el
+        inventario. Puedes restaurarlo después desde la lista de archivados.
+      </p>
+      <div class="mt-3 flex flex-wrap gap-2">
+        <button
+          class="btn-primary"
+          type="button"
+          :disabled="setActive.pending.value"
+          @click="archive"
+        >
+          Sí, archivar
+        </button>
+        <button class="btn-ghost" type="button" @click="panel = 'none'">Mejor no</button>
+      </div>
+    </div>
+
     <div v-else-if="panel !== 'none'" class="border-t border-arena-200 bg-arena-50 p-4">
       <div class="flex flex-wrap items-end gap-3">
         <div class="w-32">
@@ -194,7 +238,9 @@ async function archive() {
           />
         </div>
         <div v-if="panel === 'agregar'" class="w-36">
-          <label class="label" :for="`costo-${product._id}`">Pagaste</label>
+          <label class="label" :for="`costo-${product._id}`">
+            Pagaste {{ product.portionType === "unidad" ? "por unidad" : "por bolsa" }}
+          </label>
           <input
             :id="`costo-${product._id}`"
             v-model="costo"
@@ -227,8 +273,11 @@ async function archive() {
         <button class="btn-ghost" type="button" @click="panel = 'none'">Cerrar</button>
       </div>
       <p v-if="panel === 'agregar'" class="mt-3 text-xs text-piel-700">
-        Lo que te costó esta tanda. Sirve para saber después cuánto ganas con cada porción; si no lo
-        sabes ahora, déjalo en blanco.
+        Lo que te costó una sola {{ product.portionType === "unidad" ? "unidad" : "bolsa" }}. Sirve
+        para saber después cuánto ganas con cada porción; si no lo sabes ahora, déjalo en blanco.
+        <template v-if="totalTanda > 0">
+          Por las {{ amount }} pagas <span class="tabular font-semibold">{{ money(totalTanda) }}</span>.
+        </template>
       </p>
 
       <p v-if="addStock.error.value || setStock.error.value" class="mt-3 text-sm text-quemado">

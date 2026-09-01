@@ -52,6 +52,11 @@ const blank = () => ({
 const form = reactive(blank());
 const nameInput = ref<HTMLInputElement | null>(null);
 
+/** Lo escrito es por porción; esto es lo que sale por toda la primera tanda. */
+const totalTanda = computed(() =>
+  form.costo === "" ? 0 : Math.round(Number(form.costo)) * Number(form.stock),
+);
+
 watch(
   () => props.product,
   (product) => {
@@ -138,8 +143,8 @@ async function submit() {
     return;
   }
 
-  const pagado = form.costo === "" ? undefined : Math.round(Number(form.costo));
-  if (pagado !== undefined && (!Number.isFinite(pagado) || pagado < 0)) {
+  const unitario = form.costo === "" ? undefined : Math.round(Number(form.costo));
+  if (unitario !== undefined && (!Number.isFinite(unitario) || unitario < 0)) {
     create.error.value = "Lo que pagaste tiene que ser un monto válido.";
     return;
   }
@@ -150,7 +155,8 @@ async function submit() {
     portionSize: Number(form.portionSize),
     price: Number(form.price),
     stock: Number(form.stock),
-    cost: pagado,
+    // Se escribe el precio de una porción, pero se guarda lo que costó toda la tanda.
+    cost: unitario === undefined ? undefined : unitario * Number(form.stock),
     minStock: Number(form.minStock),
     components: mezcla.value,
   });
@@ -227,7 +233,7 @@ async function submit() {
               class="field tabular w-16 shrink-0 px-2"
               type="number"
               min="1"
-              step="1"
+              :step="elemento.portionType === 'gramos' ? 10 : 1"
               :aria-label="`Cuánto lleva de ${elemento.name || 'ese elemento'}`"
               required
             />
@@ -270,7 +276,7 @@ async function submit() {
             class="field tabular"
             type="number"
             min="1"
-            step="1"
+            :step="form.portionType === 'gramos' ? 10 : 1"
             required
           />
         </div>
@@ -282,7 +288,7 @@ async function submit() {
             class="field tabular"
             type="number"
             min="0"
-            step="50"
+            step="1000"
             required
           />
         </div>
@@ -301,17 +307,23 @@ async function submit() {
           />
         </div>
         <div v-if="!product && form.stock > 0">
-          <label class="label" for="pf-costo">Pagaste</label>
+          <label class="label" for="pf-costo">
+            Pagaste {{ form.portionType === "unidad" ? "por unidad" : "por bolsa" }}
+          </label>
           <input
             id="pf-costo"
             v-model="form.costo"
             class="field tabular"
             type="number"
             min="0"
-            step="500"
+            step="100"
             inputmode="numeric"
             placeholder="Opcional"
           />
+          <p v-if="totalTanda > 0" class="mt-1 text-xs text-piel-700">
+            Por las {{ form.stock }} pagas
+            <span class="tabular font-semibold">{{ money(totalTanda) }}</span>.
+          </p>
         </div>
         <div>
           <label class="label" for="pf-min">Avisar desde</label>

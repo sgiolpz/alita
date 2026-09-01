@@ -178,16 +178,19 @@ async function cancelSale(saleId: string) {
                     {{ money(product.price) }}
                   </span>
                   <span
-                    class="tabular text-[0.7rem] leading-none"
+                    class="shrink-0 rounded-full px-2 py-0.5 text-[0.7rem] leading-none font-semibold"
                     :class="
                       product.stock <= 0
-                        ? 'text-quemado'
+                        ? 'bg-quemado/12 text-quemado'
                         : product.stock <= product.minStock
-                          ? 'text-tostado-600'
-                          : 'text-piel-700/70'
+                          ? 'bg-tostado-500/15 text-tostado-600'
+                          : 'bg-brote/15 text-brote'
                     "
                   >
-                    {{ product.stock <= 0 ? "Sin stock" : "Llevas " + product.stock }}
+                    <template v-if="product.stock <= 0">Sin stock</template>
+                    <template v-else>
+                      Llevas <span class="tabular text-sm">{{ product.stock }}</span>
+                    </template>
                   </span>
                 </div>
               </button>

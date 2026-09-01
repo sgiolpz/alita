@@ -21,7 +21,7 @@ const personaId = useId();
 const cantidadId = useId();
 
 const persona = ref("");
-const cantidad = ref(6);
+const cantidad = ref(5);
 
 const cuentas = computed(
   () => (users.data.value as { _id: string; name: string }[] | undefined) ?? [],

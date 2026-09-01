@@ -126,13 +126,19 @@ function showToast(message: string) {
   <div v-else class="min-h-screen">
     <header class="relative bg-cacao-900 text-arena-100">
       <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-4 px-4 py-4 sm:px-6">
-        <div class="flex items-center gap-3">
+        <!-- El nombre es también la vuelta a casa: Ventas es donde se trabaja. -->
+        <button
+          type="button"
+          class="flex items-center gap-3 rounded-lg transition hover:opacity-80"
+          aria-label="Ir a Ventas"
+          @click="irA('ventas')"
+        >
           <!-- Alita, la pug que le da el nombre a la app. -->
           <img src="/alita.png" alt="" class="h-10 w-auto shrink-0" />
           <h1 class="font-display text-2xl leading-none font-extrabold tracking-tight text-hueso">
             Alita
           </h1>
-        </div>
+        </button>
 
         <!-- En el teléfono todo esto se pliega tras la hamburguesa. -->
         <button
