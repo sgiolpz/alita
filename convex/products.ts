@@ -1,8 +1,9 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { portionType } from "./schema";
+import { componentType, portionType } from "./schema";
 import { requireAdmin, requireUser } from "./auth";
-import { portionLabel } from "./formato";
+import { porcionDeMezcla, portionLabel } from "./formato";
+import type { Elemento } from "./formato";
 
 export const list = query({
   args: { token: v.string(), includeArchived: v.optional(v.boolean()) },
@@ -14,7 +15,7 @@ export const list = query({
       : await ctx.db.query("products").withIndex("by_active", (q) => q.eq("active", true)).collect();
 
     return products
-      .map((p) => ({ ...p, portionLabel: portionLabel(p.portionType, p.portionSize) }))
+      .map((p) => ({ ...p, portionLabel: portionLabel(p) }))
       .sort((a, b) => a.name.localeCompare(b.name, "es"));
   },
 });
@@ -29,13 +30,17 @@ export const create = mutation({
     stock: v.number(),
     minStock: v.number(),
     cost: v.optional(v.number()),
+    components: v.optional(v.array(componentType)),
   },
   handler: async (ctx, args) => {
     await requireAdmin(ctx, args.token);
 
     const name = args.name.trim();
     if (!name) throw new ConvexError("El producto necesita un nombre.");
-    if (args.portionSize <= 0) throw new ConvexError("La porción debe ser mayor que cero.");
+    // En una mezcla la porción de la bolsa sale de sus elementos, no de lo que venga suelto.
+    const mezcla = revisarMezcla(args.components);
+    const porcion = mezcla ? porcionDeMezcla(mezcla) : args;
+    if (porcion.portionSize <= 0) throw new ConvexError("La porción debe ser mayor que cero.");
     if (args.price < 0) throw new ConvexError("El precio no puede ser negativo.");
     if (args.stock < 0 || args.minStock < 0) throw new ConvexError("El stock no puede ser negativo.");
     exigirCosto(args.cost);
@@ -43,8 +48,9 @@ export const create = mutation({
     const now = Date.now();
     const productId = await ctx.db.insert("products", {
       name,
-      portionType: args.portionType,
-      portionSize: args.portionSize,
+      portionType: porcion.portionType,
+      portionSize: porcion.portionSize,
+      components: mezcla,
       price: args.price,
       stock: args.stock,
       minStock: args.minStock,
@@ -77,6 +83,7 @@ export const update = mutation({
     portionSize: v.number(),
     price: v.number(),
     minStock: v.number(),
+    components: v.optional(v.array(componentType)),
   },
   handler: async (ctx, { token, productId, ...fields }) => {
     await requireAdmin(ctx, token);
@@ -85,9 +92,19 @@ export const update = mutation({
     if (!product) throw new ConvexError("Ese producto ya no existe.");
     const name = fields.name.trim();
     if (!name) throw new ConvexError("El producto necesita un nombre.");
-    if (fields.portionSize <= 0) throw new ConvexError("La porción debe ser mayor que cero.");
+    const mezcla = revisarMezcla(fields.components);
+    const porcion = mezcla ? porcionDeMezcla(mezcla) : fields;
+    if (porcion.portionSize <= 0) throw new ConvexError("La porción debe ser mayor que cero.");
     if (fields.price < 0) throw new ConvexError("El precio no puede ser negativo.");
-    await ctx.db.patch(productId, { ...fields, name });
+    // Dejar de ser mezcla borra los elementos: components en undefined quita el campo.
+    await ctx.db.patch(productId, {
+      name,
+      portionType: porcion.portionType,
+      portionSize: porcion.portionSize,
+      components: mezcla,
+      price: fields.price,
+      minStock: fields.minStock,
+    });
   },
 });
 
@@ -164,6 +181,29 @@ export const setActive = mutation({
     await ctx.db.patch(productId, { active });
   },
 });
+
+/**
+ * Revisa los elementos de una mezcla y los deja limpios. Devuelve undefined cuando el
+ * producto no es una mezcla: así no queda un arreglo vacío dando vueltas y la sola
+ * presencia de `components` distingue un caso del otro.
+ */
+function revisarMezcla(components: Elemento[] | undefined) {
+  if (!components?.length) return undefined;
+
+  const elementos = components.map((c) => ({ ...c, name: c.name.trim() }));
+  if (elementos.length < 2) {
+    throw new ConvexError(
+      "Una mezcla lleva al menos dos elementos. Si es uno solo, es un producto normal.",
+    );
+  }
+  for (const elemento of elementos) {
+    if (!elemento.name) throw new ConvexError("Cada elemento de la mezcla necesita un nombre.");
+    if (elemento.portionSize <= 0) {
+      throw new ConvexError(`La medida de ${elemento.name} debe ser mayor que cero.`);
+    }
+  }
+  return elementos;
+}
 
 /** Lo que se pagó por una tanda: opcional, pero si viene tiene que ser plata de verdad. */
 function exigirCosto(cost: number | undefined) {

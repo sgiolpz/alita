@@ -53,6 +53,12 @@ src/
 
 El producto define su porción —250 g, 1 unidad— y todo se cuenta en **porciones listas para vender**.
 
+Una porción también puede llevar **varias cosas dentro**: al crear el producto se elige *Mezcla* y se
+anota cada elemento con su medida, por ejemplo almendra 40 g y maní 35 g. Eso sigue siendo **un solo
+producto**: una bolsa, un precio, una porción. Se entrega, se vende y se cuenta igual que cualquier
+otro, y donde antes decía "250 g" ahora dice "almendra 40 g + maní 35 g". Los elementos son la receta
+de la bolsa, no productos aparte: no tienen stock propio ni se descuentan por separado.
+
 El stock vive en dos lugares. `products.stock` es la **bodega**: lo que hay guardado sin repartir.
 La tabla `holdings` es lo que **lleva cada persona**, y de ahí sale el descuento al vender: quien no
 tiene una porción encima no puede venderla, por mucho que la bodega esté llena.

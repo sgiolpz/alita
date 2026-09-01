@@ -5,7 +5,7 @@ const fechaLarga = new Intl.DateTimeFormat("es-CL", {
   month: "long",
 });
 
-export { pesos as money } from "../../convex/formato";
+export { pesos as money, portionLabel, porcionDeMezcla } from "../../convex/formato";
 
 /** La palabra que corresponde: uno o varios. `plural(1, "porción", "porciones")`. */
 export const plural = (n: number, uno: string, varios: string) => (n === 1 ? uno : varios);

@@ -46,7 +46,7 @@ export const create = mutation({
         line: {
           productId,
           name: product.name,
-          portionLabel: portionLabel(product.portionType, product.portionSize),
+          portionLabel: portionLabel(product),
           unitPrice: product.price,
           quantity,
           subtotal: product.price * quantity,

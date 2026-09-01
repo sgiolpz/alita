@@ -145,7 +145,7 @@ export async function cargaDe(ctx: QueryCtx, userId: Id<"users">) {
     .map(({ holding, product }) => ({
       _id: product._id,
       name: product.name,
-      portionLabel: portionLabel(product.portionType, product.portionSize),
+      portionLabel: portionLabel(product),
       price: product.price,
       stock: holding.stock,
       minStock: product.minStock,

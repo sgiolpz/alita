@@ -3,6 +3,15 @@ import { v } from "convex/values";
 
 export const portionType = v.union(v.literal("gramos"), v.literal("unidad"));
 
+// Un elemento de una mezcla. Un producto puede ser una sola cosa —250 g de maní— o
+// una bolsa con varias: almendra 40 g y maní 35 g siguen siendo un solo producto,
+// una sola bolsa y un solo precio.
+export const componentType = v.object({
+  name: v.string(),
+  portionType,
+  portionSize: v.number(),
+});
+
 export default defineSchema({
   // Un producto es una presentación a la venta: un nombre con su porción y su precio.
   // El stock se cuenta en porciones listas para vender (bolsas o unidades).
@@ -10,6 +19,9 @@ export default defineSchema({
     name: v.string(),
     portionType,
     portionSize: v.number(), // gramos por porción, o cantidad de unidades por porción
+    // Lo que va dentro de la bolsa cuando el producto es una mezcla. Sin esto, el
+    // producto es una sola cosa y portionType/portionSize la describen enteros.
+    components: v.optional(v.array(componentType)),
     price: v.number(), // CLP por porción
     stock: v.number(), // porciones disponibles
     minStock: v.number(), // umbral de aviso

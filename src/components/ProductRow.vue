@@ -17,6 +17,8 @@ type Product = {
   stock: number;
   minStock: number;
   active: boolean;
+  // Si es una mezcla, lo que lleva dentro la bolsa.
+  components?: { name: string; portionType: "gramos" | "unidad"; portionSize: number }[];
 };
 
 type Holder = { userId: string; userName: string; stock: number };

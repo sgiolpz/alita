@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { reactive, ref, watch } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import { api } from "../../convex/_generated/api";
 import { useMutation } from "../lib/convex";
-import { money } from "../lib/format";
+import { money, porcionDeMezcla, portionLabel } from "../lib/format";
+
+type Elemento = { name: string; portionType: "gramos" | "unidad"; portionSize: number };
 
 type Product = {
   _id: string;
@@ -11,10 +13,20 @@ type Product = {
   portionSize: number;
   price: number;
   minStock: number;
+  components?: Elemento[];
 };
 
 const props = defineProps<{ product?: Product | null }>();
 const emit = defineEmits<{ saved: [name: string]; cancel: [] }>();
+
+/** Cómo se arma la bolsa: una sola cosa —pesada o contada— o varias juntas. */
+type Modo = "gramos" | "unidad" | "mezcla";
+
+const MODOS: { id: Modo; label: string }[] = [
+  { id: "gramos", label: "Por gramos" },
+  { id: "unidad", label: "Por unidad" },
+  { id: "mezcla", label: "Mezcla" },
+];
 
 // Tamaños con los que parte el formulario según cómo se venda el producto.
 const PORCION_POR_DEFECTO: Record<"gramos" | "unidad", number> = { gramos: 100, unidad: 1 };
@@ -22,10 +34,15 @@ const PORCION_POR_DEFECTO: Record<"gramos" | "unidad", number> = { gramos: 100, 
 const create = useMutation(api.products.create);
 const update = useMutation(api.products.update);
 
+const elementoEnBlanco = (): Elemento => ({ name: "", portionType: "gramos", portionSize: 50 });
+
 const blank = () => ({
   name: "",
+  modo: "gramos" as Modo,
   portionType: "gramos" as "gramos" | "unidad",
   portionSize: PORCION_POR_DEFECTO.gramos,
+  // La mezcla parte con dos filas: con una sola no sería mezcla.
+  elementos: [elementoEnBlanco(), elementoEnBlanco()],
   price: 1000,
   stock: 0,
   costo: "" as number | "",
@@ -38,27 +55,73 @@ const nameInput = ref<HTMLInputElement | null>(null);
 watch(
   () => props.product,
   (product) => {
+    const base = blank();
     if (product) {
-      Object.assign(form, {
-        name: product.name,
-        portionType: product.portionType,
-        portionSize: product.portionSize,
-        price: product.price,
-        stock: 0,
-        minStock: product.minStock,
-      });
-    } else {
-      Object.assign(form, blank());
+      base.name = product.name;
+      base.portionType = product.portionType;
+      base.portionSize = product.portionSize;
+      base.price = product.price;
+      base.minStock = product.minStock;
+      if (product.components?.length) {
+        base.modo = "mezcla";
+        base.elementos = product.components.map((elemento) => ({ ...elemento }));
+      } else {
+        base.modo = product.portionType;
+      }
     }
+    Object.assign(form, base);
     nameInput.value?.focus();
   },
   { immediate: true },
 );
 
-function setPortionType(type: "gramos" | "unidad") {
-  form.portionType = type;
-  form.portionSize = PORCION_POR_DEFECTO[type];
+function setModo(modo: Modo) {
+  if (modo === form.modo) return;
+  form.modo = modo;
+  if (modo !== "mezcla") {
+    form.portionType = modo;
+    form.portionSize = PORCION_POR_DEFECTO[modo];
+  }
 }
+
+function agregarElemento() {
+  form.elementos.push(elementoEnBlanco());
+}
+
+function quitarElemento(i: number) {
+  form.elementos.splice(i, 1);
+}
+
+/** Los elementos como los va a recibir el servidor, o nada si esto no es una mezcla. */
+const mezcla = computed<Elemento[] | undefined>(() =>
+  form.modo === "mezcla"
+    ? form.elementos.map((elemento) => ({
+        name: elemento.name.trim(),
+        portionType: elemento.portionType,
+        portionSize: Number(elemento.portionSize),
+      }))
+    : undefined,
+);
+
+// Los que ya están completos: con los demás todavía no se puede decir cómo queda la bolsa.
+const listos = computed(() =>
+  (mezcla.value ?? []).filter((elemento) => elemento.name && elemento.portionSize > 0),
+);
+
+const porcion = computed(() => {
+  if (form.modo !== "mezcla") {
+    return portionLabel({ portionType: form.portionType, portionSize: Number(form.portionSize) });
+  }
+  if (!listos.value.length) return "lo que le pongas arriba";
+  return portionLabel({ ...porcionDeMezcla(listos.value), components: listos.value });
+});
+
+/** Cuánto pesa la bolsa entera, cuando todo lo que lleva se pesa en gramos. */
+const total = computed(() => {
+  if (form.modo !== "mezcla" || listos.value.length < 2) return null;
+  const bolsa = porcionDeMezcla(listos.value);
+  return bolsa.portionType === "gramos" ? `${bolsa.portionSize} g en total` : null;
+});
 
 async function submit() {
   if (props.product) {
@@ -69,6 +132,7 @@ async function submit() {
       portionSize: Number(form.portionSize),
       price: Number(form.price),
       minStock: Number(form.minStock),
+      components: mezcla.value,
     });
     if (done !== undefined) emit("saved", form.name);
     return;
@@ -88,6 +152,7 @@ async function submit() {
     stock: Number(form.stock),
     cost: pagado,
     minStock: Number(form.minStock),
+    components: mezcla.value,
   });
   if (id) {
     const saved = form.name;
@@ -128,25 +193,74 @@ async function submit() {
         <span class="label">Porción</span>
         <div class="flex gap-2">
           <button
-            v-for="option in (['gramos', 'unidad'] as const)"
-            :key="option"
+            v-for="opcion in MODOS"
+            :key="opcion.id"
             type="button"
-            class="flex-1 rounded-xl border px-3 py-2.5 text-sm font-semibold capitalize transition"
+            class="flex-1 rounded-xl border px-2 py-2.5 text-sm font-semibold transition"
             :class="
-              form.portionType === option
+              form.modo === opcion.id
                 ? 'border-piel-700 bg-piel-700 text-arena-50'
                 : 'border-arena-300 bg-hueso text-piel-800 hover:border-tostado-500'
             "
-            :aria-pressed="form.portionType === option"
-            @click="setPortionType(option)"
+            :aria-pressed="form.modo === opcion.id"
+            @click="setModo(opcion.id)"
           >
-            {{ option === "gramos" ? "Por gramos" : "Por unidad" }}
+            {{ opcion.label }}
           </button>
         </div>
       </div>
 
-      <div class="grid grid-cols-2 gap-3">
-        <div>
+      <!-- La mezcla: una bolsa con varias cosas dentro, pero un solo producto. -->
+      <div v-if="form.modo === 'mezcla'">
+        <span class="label">Lo que lleva cada bolsa</span>
+        <ul class="space-y-2">
+          <li v-for="(elemento, i) in form.elementos" :key="i" class="flex items-center gap-2">
+            <input
+              v-model="elemento.name"
+              class="field min-w-0 flex-1"
+              placeholder="Almendra"
+              :aria-label="`Nombre del elemento ${i + 1}`"
+              required
+            />
+            <input
+              v-model.number="elemento.portionSize"
+              class="field tabular w-16 shrink-0 px-2"
+              type="number"
+              min="1"
+              step="1"
+              :aria-label="`Cuánto lleva de ${elemento.name || 'ese elemento'}`"
+              required
+            />
+            <!-- Abreviado porque al lado del nombre no cabe más; la frase de abajo lo dice entero. -->
+            <select
+              v-model="elemento.portionType"
+              class="field w-16 shrink-0 px-2"
+              :aria-label="`Cómo se mide ${elemento.name || 'ese elemento'}`"
+            >
+              <option value="gramos">g</option>
+              <option value="unidad">u.</option>
+            </select>
+            <button
+              v-if="form.elementos.length > 2"
+              class="btn-ghost shrink-0 px-2"
+              type="button"
+              :aria-label="`Quitar ${elemento.name || 'ese elemento'}`"
+              @click="quitarElemento(i)"
+            >
+              ×
+            </button>
+          </li>
+        </ul>
+        <button class="btn-ghost mt-2 text-sm" type="button" @click="agregarElemento">
+          Agregar elemento
+        </button>
+        <p class="mt-2 text-xs text-piel-700">
+          Se vende, se entrega y se cuenta como un solo producto: la bolsa entera es la porción.
+        </p>
+      </div>
+
+      <div :class="form.modo === 'mezcla' ? '' : 'grid grid-cols-2 gap-3'">
+        <div v-if="form.modo !== 'mezcla'">
           <label class="label" for="pf-size">
             {{ form.portionType === "gramos" ? "Gramos" : "Unidades" }}
           </label>
@@ -229,7 +343,7 @@ async function submit() {
 
     <p class="mt-3 text-center text-sm text-piel-700">
       Se venderá a <span class="tabular font-semibold">{{ money(form.price || 0) }}</span> la porción de
-      {{ form.portionType === "gramos" ? `${form.portionSize} g` : `${form.portionSize} unidad(es)` }}
+      {{ porcion }}<template v-if="total"> · {{ total }}</template>
     </p>
   </form>
 </template>
