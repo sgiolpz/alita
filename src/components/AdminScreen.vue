@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from "vue";
+import { computed, onUnmounted, reactive, ref } from "vue";
 import { api } from "../../convex/_generated/api";
 import { useAction, useMutation, useQuery } from "../lib/convex";
 
@@ -25,6 +25,16 @@ const abierto = ref<{ userId: string; campo: "clave" | "nombre" } | null>(null);
 const clave = ref("");
 const nombre = ref("");
 const nuevo = reactive({ name: "", username: "", password: "", admin: false });
+
+/*
+ * En el teléfono el formulario va plegado: abierto tapa la lista de cuentas, que es
+ * a lo que se entra. En escritorio vive en su columna y está siempre abierto.
+ */
+const anchoLg = window.matchMedia("(min-width: 1024px)");
+const formAbierto = ref(anchoLg.matches);
+const seguirAncho = (e: MediaQueryListEvent) => (formAbierto.value = e.matches);
+anchoLg.addEventListener("change", seguirAncho);
+onUnmounted(() => anchoLg.removeEventListener("change", seguirAncho));
 
 function abrirPanel(user: Usuario, campo: "clave" | "nombre") {
   const mismo = abierto.value?.userId === user._id && abierto.value.campo === campo;
@@ -88,12 +98,7 @@ async function crearCuenta() {
                 <h3 class="font-display text-lg leading-tight font-bold text-cacao-900">
                   {{ user.name }}
                 </h3>
-                <span
-                  v-if="user.admin"
-                  class="rounded-full bg-piel-700/12 px-2 py-0.5 text-[0.68rem] font-semibold text-piel-800"
-                >
-                  Administra
-                </span>
+                <span v-if="user.admin" class="chip bg-piel-700/12 text-piel-800">Administra</span>
                 <span v-if="user.username === miUsuario" class="text-xs text-piel-700">— eres tú</span>
               </div>
               <p class="tabular mt-0.5 text-sm text-piel-700">{{ user.username }}</p>
@@ -218,57 +223,70 @@ async function crearCuenta() {
     </section>
 
     <aside class="order-1 lg:order-2">
-      <form class="card p-5 lg:sticky lg:top-6" @submit.prevent="crearCuenta">
-        <h3 class="font-display text-xl font-bold text-cacao-900">Crear cuenta</h3>
-        <p class="mt-1 text-sm text-piel-700">
-          Quien la reciba podrá entrar y vender. Solo quien administra ve esta pantalla.
-        </p>
+      <details
+        class="group lg:sticky lg:top-6"
+        :open="formAbierto"
+        @toggle="formAbierto = ($event.target as HTMLDetailsElement).open"
+      >
+        <summary
+          class="card flex cursor-pointer list-none items-center justify-between gap-2 px-5 py-3.5 lg:hidden [&::-webkit-details-marker]:hidden"
+        >
+          <span class="font-display text-lg font-bold text-cacao-900">Crear cuenta</span>
+          <span aria-hidden="true" class="text-piel-700 transition-transform group-open:rotate-180">▾</span>
+        </summary>
 
-        <div class="mt-5 space-y-4">
-          <div>
-            <label class="label" for="admin-name">Nombre</label>
-            <input id="admin-name" v-model="nuevo.name" class="field" placeholder="Cómo se llama" required />
-          </div>
-          <div>
-            <label class="label" for="admin-user">Usuario</label>
-            <input
-              id="admin-user"
-              v-model="nuevo.username"
-              class="field"
-              autocapitalize="none"
-              spellcheck="false"
-              placeholder="Con qué entra"
-              required
-            />
-          </div>
-          <div>
-            <label class="label" for="admin-pass">Contraseña</label>
-            <input
-              id="admin-pass"
-              v-model="nuevo.password"
-              class="field"
-              type="password"
-              autocomplete="new-password"
-              placeholder="Al menos 4 caracteres"
-              required
-            />
-          </div>
-          <label class="flex items-center gap-2.5 text-sm text-piel-800">
-            <input
-              v-model="nuevo.admin"
-              type="checkbox"
-              class="h-4 w-4 rounded border-arena-300 accent-piel-700"
-            />
-            También administra usuarios
-          </label>
-        </div>
+        <form class="card mt-3 p-5 lg:mt-0" @submit.prevent="crearCuenta">
+          <h3 class="font-display hidden text-xl font-bold text-cacao-900 lg:block">Crear cuenta</h3>
+          <p class="mt-1 text-sm text-piel-700">
+            Quien la reciba podrá entrar y vender. Solo quien administra ve esta pantalla.
+          </p>
 
-        <p v-if="crear.error.value" class="mt-4 text-sm text-quemado">{{ crear.error.value }}</p>
+          <div class="mt-5 space-y-4">
+            <div>
+              <label class="label" for="admin-name">Nombre</label>
+              <input id="admin-name" v-model="nuevo.name" class="field" placeholder="Cómo se llama" required />
+            </div>
+            <div>
+              <label class="label" for="admin-user">Usuario</label>
+              <input
+                id="admin-user"
+                v-model="nuevo.username"
+                class="field"
+                autocapitalize="none"
+                spellcheck="false"
+                placeholder="Con qué entra"
+                required
+              />
+            </div>
+            <div>
+              <label class="label" for="admin-pass">Contraseña</label>
+              <input
+                id="admin-pass"
+                v-model="nuevo.password"
+                class="field"
+                type="password"
+                autocomplete="new-password"
+                placeholder="Al menos 4 caracteres"
+                required
+              />
+            </div>
+            <label class="flex items-center gap-2.5 text-sm text-piel-800">
+              <input
+                v-model="nuevo.admin"
+                type="checkbox"
+                class="h-4 w-4 rounded border-arena-300 accent-piel-700"
+              />
+              También administra usuarios
+            </label>
+          </div>
 
-        <button class="btn-primary mt-5 w-full" type="submit" :disabled="crear.pending.value">
-          Crear cuenta
-        </button>
-      </form>
+          <p v-if="crear.error.value" class="mt-4 text-sm text-quemado">{{ crear.error.value }}</p>
+
+          <button class="btn-primary mt-5 w-full" type="submit" :disabled="crear.pending.value">
+            Crear cuenta
+          </button>
+        </form>
+      </details>
     </aside>
   </div>
 </template>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from "vue";
+import { computed, nextTick, onUnmounted, ref, watch } from "vue";
 import { api } from "../../convex/_generated/api";
 import { useMutation, useQuery } from "../lib/convex";
 import { money } from "../lib/format";
@@ -93,11 +93,22 @@ const portions = computed(() => active.value.reduce((n, p) => n + p.stock, 0));
 const value = computed(() => active.value.reduce((n, p) => n + p.stock * p.price, 0));
 const toRestock = computed(() => active.value.filter((p) => p.stock <= p.minStock));
 
-// En móvil el formulario queda debajo de la lista, así que hay que ir a buscarlo.
+/*
+ * En el teléfono el formulario va primero pero plegado: abierto ocupa la pantalla
+ * entera y hay que bajar mucho para ver el inventario, que es a lo que se entra.
+ * En escritorio vive en su columna y está siempre abierto.
+ */
+const anchoLg = window.matchMedia("(min-width: 1024px)");
+const formAbierto = ref(anchoLg.matches);
+const seguirAncho = (e: MediaQueryListEvent) => (formAbierto.value = e.matches);
+anchoLg.addEventListener("change", seguirAncho);
+onUnmounted(() => anchoLg.removeEventListener("change", seguirAncho));
+
 const formulario = ref<HTMLElement | null>(null);
 
 function startEdit(product: Product) {
   editing.value = product;
+  formAbierto.value = true;
   nextTick(() => formulario.value?.scrollIntoView({ behavior: "smooth", block: "start" }));
 }
 
@@ -110,8 +121,8 @@ async function restore(product: Product) {
 
 <template>
   <div class="space-y-6">
-    <!-- En móvil el resumen estorba: lo que se busca ahí es la lista. -->
-    <section class="hidden gap-3 lg:grid lg:grid-cols-4">
+    <!-- En el teléfono el resumen estorba: lo que se busca ahí es la lista. -->
+    <section class="stats hidden md:grid">
       <div v-for="stat in [
           { label: 'Productos', value: String(active.length), hint: 'en catálogo' },
           { label: 'En bodega', value: String(portions), hint: 'sin repartir' },
@@ -145,7 +156,7 @@ async function restore(product: Product) {
           </div>
           <input
             v-model="search"
-            class="field max-w-56"
+            class="field sm:max-w-56"
             type="search"
             placeholder="Buscar producto"
             aria-label="Buscar producto"
@@ -159,7 +170,7 @@ async function restore(product: Product) {
           <summary
             class="flex cursor-pointer list-none items-center gap-2 px-4 py-3 font-semibold [&::-webkit-details-marker]:hidden"
           >
-            <span class="flex-1">
+            <span>
               Hay que reponer
               <span class="tabular">{{ toRestock.length }}</span>
               {{ toRestock.length === 1 ? "producto" : "productos" }}
@@ -185,33 +196,35 @@ async function restore(product: Product) {
             :key="product._id"
             class="flex items-center gap-3 px-4 py-2.5"
           >
+            <!-- El nombre cede el ancho: los números de la derecha son columnas fijas. -->
             <span class="min-w-0 flex-1">
-              <span class="font-medium text-cacao-900">{{ product.name }}</span>
-              <span class="ml-1.5 text-xs text-piel-700">{{ product.portionLabel }}</span>
+              <span class="block truncate font-medium text-cacao-900">{{ product.name }}</span>
+              <span class="block truncate text-xs text-piel-700">{{ product.portionLabel }}</span>
             </span>
 
-            <span
-              v-if="miStock(product._id)"
-              class="tabular shrink-0 rounded-full bg-brote/15 px-2 py-0.5 text-xs font-semibold text-brote"
-            >
+            <span v-if="miStock(product._id)" class="chip tabular bg-brote/15 text-brote">
               Tienes {{ miStock(product._id) }}
             </span>
 
-            <span
-              class="tabular w-20 shrink-0 text-right text-sm font-semibold"
-              :class="
-                product.stock <= 0
-                  ? 'text-quemado'
-                  : product.stock <= product.minStock
-                    ? 'text-tostado-600'
-                    : 'text-piel-800'
-              "
-            >
-              bodega {{ product.stock }}
+            <span class="w-16 shrink-0 text-right sm:w-20">
+              <span class="label mb-0 block">bodega</span>
+              <span
+                class="tabular text-sm font-semibold"
+                :class="
+                  product.stock <= 0
+                    ? 'text-quemado'
+                    : product.stock <= product.minStock
+                      ? 'text-tostado-600'
+                      : 'text-piel-800'
+                "
+              >
+                {{ product.stock }}
+              </span>
             </span>
 
-            <span class="tabular hidden w-20 shrink-0 text-right text-sm text-piel-700 sm:block">
-              {{ money(product.price) }}
+            <span class="hidden w-20 shrink-0 text-right sm:block">
+              <span class="label mb-0 block">precio</span>
+              <span class="tabular text-sm text-piel-700">{{ money(product.price) }}</span>
             </span>
           </li>
         </ul>
@@ -247,8 +260,15 @@ async function restore(product: Product) {
           </p>
         </div>
 
-        <section v-if="esAdmin && archived.length" class="mt-8">
-          <h3 class="label">Archivados</h3>
+        <!-- Archivados ocupaba más que el propio inventario: ahora se pide. -->
+        <details v-if="esAdmin && archived.length" class="group mt-8">
+          <summary
+            class="flex cursor-pointer list-none items-center gap-2 text-piel-700 [&::-webkit-details-marker]:hidden"
+          >
+            <span class="label mb-0">Archivados</span>
+            <span class="tabular text-sm">{{ archived.length }}</span>
+            <span aria-hidden="true" class="transition-transform group-open:rotate-180">▾</span>
+          </summary>
 
           <p v-if="setActive.error.value" class="mt-2 text-sm text-quemado">
             {{ setActive.error.value }}
@@ -257,28 +277,45 @@ async function restore(product: Product) {
             <li
               v-for="product in archived"
               :key="product._id"
-              class="flex items-center justify-between gap-3 rounded-xl border border-dashed border-arena-300 px-4 py-2.5 text-sm text-piel-700"
+              class="flex items-center justify-between gap-3 rounded-xl border border-dashed border-arena-300 px-4 py-2 text-sm text-piel-700"
             >
-              <span>{{ product.name }} · {{ product.portionLabel }}</span>
-              <button class="btn-ghost text-sm" type="button" @click="restore(product)">Restaurar</button>
+              <span class="min-w-0 truncate">{{ product.name }} · {{ product.portionLabel }}</span>
+              <button class="btn-ghost shrink-0 text-sm" type="button" @click="restore(product)">
+                Restaurar
+              </button>
             </li>
           </ul>
-        </section>
+        </details>
       </section>
 
       <aside v-if="esAdmin" ref="formulario" class="order-1 lg:order-2">
-        <div class="lg:sticky lg:top-6">
-          <ProductForm
-            :product="editing"
-            @saved="
-              (name) => {
-                editing = null;
-                emit('toast', `${name} está guardado.`);
-              }
-            "
-            @cancel="editing = null"
-          />
-        </div>
+        <details
+          class="group lg:sticky lg:top-6"
+          :open="formAbierto"
+          @toggle="formAbierto = ($event.target as HTMLDetailsElement).open"
+        >
+          <summary
+            class="card flex cursor-pointer list-none items-center justify-between gap-2 px-5 py-3.5 lg:hidden [&::-webkit-details-marker]:hidden"
+          >
+            <span class="font-display text-lg font-bold text-cacao-900">
+              {{ editing ? "Editar producto" : "Crear producto" }}
+            </span>
+            <span aria-hidden="true" class="text-piel-700 transition-transform group-open:rotate-180">▾</span>
+          </summary>
+
+          <div class="mt-3 lg:mt-0">
+            <ProductForm
+              :product="editing"
+              @saved="
+                (name) => {
+                  editing = null;
+                  emit('toast', `${name} está guardado.`);
+                }
+              "
+              @cancel="editing = null"
+            />
+          </div>
+        </details>
       </aside>
     </div>
   </div>

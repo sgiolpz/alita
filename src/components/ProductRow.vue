@@ -117,22 +117,19 @@ async function archive() {
     <div class="flex items-start gap-4 p-4">
       <div class="w-14 shrink-0 sm:w-16">
         <StockGauge :stock="product.stock" :min-stock="product.minStock" :scale="scale" />
-        <p class="mt-1 text-center">
-          <span class="text-xs text-piel-700">bodega</span>
-          <span class="tabular ml-1 text-lg leading-none font-semibold text-cacao-900">{{ product.stock }}</span>
+        <p class="mt-1.5 text-center">
+          <span class="tabular block text-lg leading-none font-semibold text-cacao-900">
+            {{ product.stock }}
+          </span>
+          <span class="label mt-1 mb-0 block">bodega</span>
         </p>
       </div>
 
       <div class="min-w-0 flex-1">
         <div class="flex flex-wrap items-center gap-2">
           <h3 class="font-display text-lg leading-tight font-bold text-cacao-900">{{ product.name }}</h3>
-          <span class="rounded-full px-2 py-0.5 text-[0.68rem] font-semibold" :class="state.class">
-            {{ state.label }}
-          </span>
-          <span
-            v-if="loMio"
-            class="rounded-full bg-brote/15 px-2 py-0.5 text-[0.68rem] font-semibold text-brote"
-          >
+          <span class="chip" :class="state.class">{{ state.label }}</span>
+          <span v-if="loMio" class="chip bg-brote/15 text-brote">
             Tienes <span class="tabular">{{ loMio }}</span>
           </span>
         </div>
@@ -157,10 +154,12 @@ async function archive() {
           <button class="btn-ghost text-sm" type="button" @click="open('entregar')">Entregar</button>
           <button class="btn-ghost text-sm" type="button" @click="open('ajustar')">Ajustar conteo</button>
           <button class="btn-ghost text-sm" type="button" @click="emit('edit', product)">Editar</button>
-          <button class="btn-ghost text-sm" type="button" @click="open('movimientos')">
+          <button class="btn-link" type="button" @click="open('movimientos')">
             {{ panel === "movimientos" ? "Ocultar movimientos" : "Ver movimientos" }}
           </button>
-          <button class="btn-ghost text-sm" type="button" @click="open('archivar')">Archivar</button>
+          <button class="btn-link hover:text-quemado" type="button" @click="open('archivar')">
+            Archivar
+          </button>
         </div>
 
         <p v-if="admin && setActive.error.value" class="mt-2 text-sm text-quemado">
@@ -169,7 +168,7 @@ async function archive() {
       </div>
 
       <p class="hidden shrink-0 text-right sm:block">
-        <span class="label mb-0">En bodega</span>
+        <span class="label mb-0.5 block">Valor en bodega</span>
         <span class="tabular text-lg font-semibold text-piel-800">
           {{ money(product.price * product.stock) }}
         </span>

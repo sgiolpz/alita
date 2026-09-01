@@ -142,7 +142,7 @@ function showToast(message: string) {
 
         <!-- En el teléfono todo esto se pliega tras la hamburguesa. -->
         <button
-          class="ml-auto rounded-lg border border-arena-300/30 p-2 text-arena-200 transition hover:bg-cacao-950/60 sm:hidden"
+          class="ml-auto rounded-lg border border-arena-300/30 p-2.5 text-arena-200 transition hover:bg-cacao-950/60 sm:hidden"
           type="button"
           :aria-expanded="menuAbierto"
           aria-controls="menu-principal"
@@ -191,7 +191,7 @@ function showToast(message: string) {
               {{ tab.label }}
               <span
                 v-if="tab.id === 'fiados' && deudores > 0"
-                class="tabular ml-1.5 rounded-full px-1.5 py-0.5 text-xs"
+                class="chip tabular ml-1.5"
                 :class="screen === tab.id ? 'bg-cacao-900 text-arena-100' : 'bg-tostado-500 text-cacao-950'"
               >
                 {{ deudores }}
@@ -209,7 +209,7 @@ function showToast(message: string) {
           <div class="flex items-center gap-2">
             <span class="text-sm font-semibold text-arena-100">{{ usuario?.name }}</span>
             <button
-              class="rounded-lg border border-arena-300/30 px-2.5 py-1 text-xs font-semibold text-arena-200 transition hover:bg-cacao-950/60"
+              class="rounded-lg border border-arena-300/30 px-3 py-1.5 text-xs font-semibold text-arena-200 transition hover:bg-cacao-950/60"
               type="button"
               :disabled="salir.pending.value"
               @click="cerrarSesion"

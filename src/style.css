@@ -73,7 +73,29 @@
   }
 
   .btn-ghost {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-arena-300 bg-hueso px-3 py-2 font-medium text-piel-800 transition hover:border-tostado-500 hover:bg-arena-100 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-45;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-arena-300 bg-hueso px-3 py-2.5 font-medium text-piel-800 transition hover:border-tostado-500 hover:bg-arena-100 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-45;
+  }
+
+  /*
+   * Enlaces que hacen algo dentro de una fila (cobrar, anular, ver todos). Se ven
+   * como texto pero se tocan como botón: en el teléfono, un enlace de 14 px sin
+   * relleno es casi imposible de acertar.
+   */
+  .btn-link {
+    @apply -my-1 inline-flex items-center rounded-lg px-2 py-1.5 text-sm font-medium text-piel-700 underline-offset-4 transition hover:bg-arena-100 hover:underline disabled:cursor-not-allowed disabled:opacity-45;
+  }
+
+  /*
+   * Etiqueta redonda de estado: "Surtido", "Venta", "Tienes 9". Una sola medida
+   * en toda la app para que no convivan tres tamaños de lo mismo.
+   */
+  .chip {
+    @apply inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[0.7rem] leading-5 font-semibold whitespace-nowrap;
+  }
+
+  /* Franja de tarjetas de resumen: misma medida en todas las pantallas. */
+  .stats {
+    @apply grid grid-cols-2 gap-3 md:grid-cols-4;
   }
 
   .card {

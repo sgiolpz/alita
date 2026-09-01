@@ -112,8 +112,9 @@ const cuenta = computed(() => {
 </script>
 
 <template>
-  <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
-    <section class="card p-5 sm:p-6">
+  <!-- Acotada: estirada a todo el ancho quedaban dos columnas casi vacías. -->
+  <div class="mx-auto grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
+    <section class="card p-5 sm:p-6 lg:self-start">
       <h2 class="font-display text-2xl font-bold text-cacao-900">Calculadora de precio</h2>
       <p class="mt-1 text-sm text-piel-700">
         Dile qué compraste y a cuánto quieres vender cada bolsa. Te dice cuánto poner en cada una

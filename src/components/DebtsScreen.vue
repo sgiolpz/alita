@@ -48,7 +48,7 @@ async function cobrarTodo(cliente: Cliente) {
 
 <template>
   <div class="space-y-6">
-    <section class="grid grid-cols-2 gap-3">
+    <section class="stats">
       <div class="card px-4 py-3">
         <p class="label mb-1">Por cobrar</p>
         <p class="tabular text-2xl leading-none font-semibold text-cacao-900">
@@ -105,26 +105,41 @@ async function cobrarTodo(cliente: Cliente) {
           </div>
 
           <ul v-if="abierto === cliente.customer" class="divide-y divide-arena-100 border-t border-arena-200 bg-arena-50">
+            <!--
+              En el teléfono cada fiado ocupa dos líneas: cuándo y qué se puede hacer
+              arriba, qué se llevó y por cuánto abajo. Desde sm cabe todo en una fila.
+            -->
             <li
               v-for="sale in cliente.sales"
               :key="sale._id"
-              class="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3"
+              class="flex flex-col gap-0.5 px-4 py-3 sm:flex-row sm:items-center sm:gap-4"
             >
-              <span class="tabular text-sm text-piel-700">{{ shortDate(sale.createdAt) }}</span>
-              <p class="min-w-0 flex-1 truncate text-sm text-cacao-900">
-                {{ sale.items.map((i) => i.quantity + "× " + i.name).join(" · ") }}
-              </p>
-              <span class="tabular font-semibold text-piel-800">{{ money(sale.total) }}</span>
-              <button
-                v-if="puedoCobrar(sale)"
-                class="text-sm font-medium text-piel-700 underline-offset-4 hover:text-brote hover:underline"
-                type="button"
-                :disabled="setPaid.pending.value"
-                @click="cobrarVenta(sale, cliente.customer)"
-              >
-                Marcar pagada
-              </button>
-              <span v-else class="text-xs text-piel-700">lo cobra quien vendió</span>
+              <div class="flex items-center gap-2 sm:contents">
+                <span class="tabular min-w-0 flex-1 text-sm text-piel-700 sm:order-1 sm:flex-none">
+                  {{ shortDate(sale.createdAt) }}
+                </span>
+                <button
+                  v-if="puedoCobrar(sale)"
+                  class="btn-link shrink-0 hover:text-brote sm:order-4"
+                  type="button"
+                  :disabled="setPaid.pending.value"
+                  @click="cobrarVenta(sale, cliente.customer)"
+                >
+                  Marcar pagada
+                </button>
+                <span v-else class="shrink-0 text-xs text-piel-700 sm:order-4">
+                  lo cobra quien vendió
+                </span>
+              </div>
+
+              <div class="flex items-baseline gap-3 sm:contents">
+                <p class="min-w-0 flex-1 truncate text-sm text-cacao-900 sm:order-2">
+                  {{ sale.items.map((i) => i.quantity + "× " + i.name).join(" · ") }}
+                </p>
+                <span class="tabular shrink-0 font-semibold text-piel-800 sm:order-3">
+                  {{ money(sale.total) }}
+                </span>
+              </div>
             </li>
           </ul>
         </li>

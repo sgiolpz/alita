@@ -123,7 +123,7 @@ function verMovimientos(caja: Caja) {
 
 <template>
   <div class="space-y-6">
-    <section class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+    <section class="stats">
       <div class="card px-4 py-3">
         <p class="label mb-1">En caja</p>
         <p class="tabular text-2xl leading-none font-semibold text-cacao-900">
@@ -293,53 +293,48 @@ function verMovimientos(caja: Caja) {
           solo los de
           <span class="font-semibold">{{ cajas.find((c) => c.userId === filtro)?.name }}</span>
           ·
-          <button
-            class="font-medium underline-offset-4 hover:underline"
-            type="button"
-            @click="filtro = null"
-          >
-            ver todos
-          </button>
+          <button class="btn-link" type="button" @click="filtro = null">ver todos</button>
         </p>
       </div>
 
       <ul v-if="movimientos.length" class="space-y-2">
-        <li
-          v-for="mov in movimientos"
-          :key="mov._id"
-          class="card flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-3 sm:gap-x-4"
-        >
-          <span class="tabular text-sm text-piel-700">
-            {{ shortDate(mov.createdAt) }} {{ time(mov.createdAt) }}
-          </span>
-
-          <!-- El chip vive fuera del párrafo: si estuviera dentro, el recorte se lo comería. -->
-          <span
-            class="shrink-0 rounded-full px-2 py-0.5 text-[0.68rem] font-semibold whitespace-nowrap"
-            :class="
-              mov.kind === 'venta'
-                ? 'bg-brote/15 text-brote'
-                : mov.kind === 'retiro'
-                  ? 'bg-tostado-500/15 text-tostado-600'
-                  : mov.kind === 'anulacion'
-                    ? 'bg-quemado/12 text-quemado'
-                    : 'bg-piel-700/12 text-piel-800'
-            "
-          >
-            {{ etiquetas[mov.kind] }}
-          </span>
-
-          <div class="min-w-0 flex-1 basis-full sm:basis-auto">
-            <p class="truncate text-sm text-cacao-900">
-              <span v-if="!soloLaMia" class="font-semibold">{{ mov.userName }}</span>
-              <span v-if="mov.note" class="text-piel-700">
-                <template v-if="!soloLaMia"> · </template>{{ mov.note }}
+        <li v-for="mov in movimientos" :key="mov._id" class="card flex items-start gap-3 px-4 py-3">
+          <!-- Cuándo y de qué tipo van juntos: en el teléfono ocupan la primera línea. -->
+          <div class="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-4">
+            <div class="flex shrink-0 items-center gap-3">
+              <span class="tabular text-sm whitespace-nowrap text-piel-700">
+                {{ shortDate(mov.createdAt) }} {{ time(mov.createdAt) }}
               </span>
-            </p>
-            <p v-if="mov.by" class="truncate text-xs text-piel-700">lo anotó {{ mov.by }}</p>
+
+              <!-- El chip vive fuera del párrafo: si estuviera dentro, el recorte se lo comería. -->
+              <span
+              class="chip"
+                :class="
+                  mov.kind === 'venta'
+                    ? 'bg-brote/15 text-brote'
+                    : mov.kind === 'retiro'
+                      ? 'bg-tostado-500/15 text-tostado-600'
+                      : mov.kind === 'anulacion'
+                        ? 'bg-quemado/12 text-quemado'
+                        : 'bg-piel-700/12 text-piel-800'
+                "
+              >
+                {{ etiquetas[mov.kind] }}
+              </span>
+            </div>
+
+            <div class="min-w-0 sm:flex-1">
+              <p class="truncate text-sm text-cacao-900">
+                <span v-if="!soloLaMia" class="font-semibold">{{ mov.userName }}</span>
+                <span v-if="mov.note" class="text-piel-700">
+                  <template v-if="!soloLaMia"> · </template>{{ mov.note }}
+                </span>
+              </p>
+              <p v-if="mov.by" class="truncate text-xs text-piel-700">lo anotó {{ mov.by }}</p>
+            </div>
           </div>
 
-          <div class="text-right">
+          <div class="shrink-0 text-right">
             <p
               class="tabular font-semibold"
               :class="mov.amount >= 0 ? 'text-brote' : 'text-quemado'"

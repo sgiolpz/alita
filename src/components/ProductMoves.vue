@@ -57,51 +57,52 @@ function conQuien(mov: Movimiento) {
     <p class="label mb-3">Movimientos en bodega</p>
 
     <ul v-if="movimientos.length" class="space-y-1.5">
-      <li
-        v-for="mov in movimientos"
-        :key="mov._id"
-        class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm"
-      >
-        <span class="tabular text-xs text-piel-700">
-          {{ shortDate(mov.createdAt) }} {{ time(mov.createdAt) }}
-        </span>
+      <!--
+        En el panel estrecho del teléfono el detalle quedaba en "a I…": ahí ocupa su
+        propia línea bajo la fecha. Desde sm todo vuelve a caber en una (sm:contents).
+      -->
+      <li v-for="mov in movimientos" :key="mov._id" class="flex flex-col gap-0.5 text-sm sm:flex-row sm:items-center sm:gap-3">
+        <div class="flex items-center gap-3 sm:contents">
+          <span class="tabular text-xs whitespace-nowrap text-piel-700 sm:order-1">
+            {{ shortDate(mov.createdAt) }} {{ time(mov.createdAt) }}
+          </span>
 
-        <!-- El chip va fuera de cualquier texto que se recorte. -->
-        <span
-          class="shrink-0 rounded-full px-2 py-0.5 text-[0.68rem] font-semibold whitespace-nowrap"
-          :class="tonos[mov.kind]"
-        >
-          {{ etiquetas[mov.kind] }}
-        </span>
+          <!-- El chip va fuera de cualquier texto que se recorte. -->
+          <span class="chip sm:order-2" :class="tonos[mov.kind]">{{ etiquetas[mov.kind] }}</span>
 
-        <span
-          class="tabular w-12 shrink-0 font-semibold"
-          :class="mov.quantity >= 0 ? 'text-brote' : 'text-quemado'"
-        >
-          {{ mov.quantity > 0 ? "+" : "" }}{{ mov.quantity }}
-        </span>
+          <span
+            class="tabular w-12 shrink-0 font-semibold sm:order-3"
+            :class="mov.quantity >= 0 ? 'text-brote' : 'text-quemado'"
+          >
+            {{ mov.quantity > 0 ? "+" : "" }}{{ mov.quantity }}
+          </span>
+        </div>
 
-        <span class="min-w-0 flex-1 truncate text-xs text-piel-700">
-          <template v-if="mov.cost !== undefined">
-            <span class="tabular font-semibold text-piel-800">{{ money(mov.cost) }}</span>
-            <template v-if="mov.quantity > 0">
-              ({{ money(Math.round(mov.cost / mov.quantity)) }} c/u)
+        <div class="flex items-baseline gap-3 sm:contents">
+          <span class="min-w-0 flex-1 truncate text-xs text-piel-700 sm:order-4">
+            <template v-if="mov.cost !== undefined">
+              <span class="tabular font-semibold text-piel-800">{{ money(mov.cost) }}</span>
+              <template v-if="mov.quantity > 0">
+                ({{ money(Math.round(mov.cost / mov.quantity)) }} c/u)
+              </template>
             </template>
-          </template>
-          <template v-if="mov.cost !== undefined && (conQuien(mov) || mov.note)"> · </template>
-          <template v-if="conQuien(mov)">{{ conQuien(mov) }}</template>
-          <template v-if="conQuien(mov) && mov.note"> · </template>
-          <template v-if="mov.note">{{ mov.note }}</template>
-        </span>
+            <template v-if="mov.cost !== undefined && (conQuien(mov) || mov.note)"> · </template>
+            <template v-if="conQuien(mov)">{{ conQuien(mov) }}</template>
+            <template v-if="conQuien(mov) && mov.note"> · </template>
+            <template v-if="mov.note">{{ mov.note }}</template>
+          </span>
 
-        <span class="tabular shrink-0 text-xs text-piel-700">
-          {{ plural(mov.stockAfter, "quedó", "quedaron") }} {{ mov.stockAfter }}
-          {{
-            porUnidad
-              ? plural(mov.stockAfter, "unidad", "unidades")
-              : plural(mov.stockAfter, "porción", "porciones")
-          }}
-        </span>
+          <span
+            class="tabular shrink-0 text-right text-xs whitespace-nowrap text-piel-700 sm:order-5"
+          >
+            {{ plural(mov.stockAfter, "quedó", "quedaron") }} {{ mov.stockAfter }}
+            {{
+              porUnidad
+                ? plural(mov.stockAfter, "unidad", "unidades")
+                : plural(mov.stockAfter, "porción", "porciones")
+            }}
+          </span>
+        </div>
       </li>
     </ul>
 
