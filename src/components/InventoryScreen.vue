@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import { api } from "../../convex/_generated/api";
 import { useMutation, useQuery } from "../lib/convex";
 import { money } from "../lib/format";
@@ -28,6 +28,26 @@ const yo = useQuery(api.auth.me, {});
 const setActive = useMutation(api.products.setActive);
 
 const search = ref("");
+
+// Se parte por la vista simple, que es la que se usa a diario; la elegida se recuerda.
+const VISTA = "alita:inventario-vista";
+const vista = ref<"tarjetas" | "lista">(leerVista());
+
+function leerVista(): "tarjetas" | "lista" {
+  try {
+    return localStorage.getItem(VISTA) === "tarjetas" ? "tarjetas" : "lista";
+  } catch {
+    return "lista";
+  }
+}
+
+watch(vista, (elegida) => {
+  try {
+    localStorage.setItem(VISTA, elegida);
+  } catch {
+    // En navegación privada no se puede guardar; durará lo que dure la pestaña.
+  }
+});
 const editing = ref<Product | null>(null);
 
 const products = computed<Product[]>(() => (all.data.value ?? []) as Product[]);
@@ -59,6 +79,12 @@ const porProducto = computed(() => {
   }
   return mapa;
 });
+
+/** Cuánto lleva encima quien mira, para no perderlo de vista en la lista simple. */
+function miStock(productId: string) {
+  if (!miId.value) return 0;
+  return holders.value.find((h) => h.productId === productId && h.userId === miId.value)?.stock ?? 0;
+}
 
 const repartido = computed(() => holders.value.reduce((n, h) => n + h.stock, 0));
 
@@ -101,7 +127,22 @@ async function restore(product: Product) {
     <div class="grid gap-6" :class="esAdmin ? 'lg:grid-cols-[minmax(0,1fr)_360px]' : ''">
       <section class="order-2 lg:order-1">
         <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <h2 class="font-display text-2xl font-bold text-cacao-900">Inventario</h2>
+          <div class="flex flex-wrap items-center gap-3">
+            <h2 class="font-display text-2xl font-bold text-cacao-900">Inventario</h2>
+            <div class="flex rounded-xl border border-arena-300 bg-arena-50 p-0.5" role="group" aria-label="Cómo ver el inventario">
+              <button
+                v-for="modo in (['lista', 'tarjetas'] as const)"
+                :key="modo"
+                type="button"
+                class="rounded-lg px-3 py-1.5 text-sm font-semibold transition"
+                :class="vista === modo ? 'bg-cacao-900 text-arena-100' : 'text-piel-700 hover:bg-arena-100'"
+                :aria-pressed="vista === modo"
+                @click="vista = modo"
+              >
+                {{ modo === "lista" ? "Simple" : "Detalle" }}
+              </button>
+            </div>
+          </div>
           <input
             v-model="search"
             class="field max-w-56"
@@ -139,7 +180,45 @@ async function restore(product: Product) {
           </ul>
         </details>
 
-        <ul v-if="visible.length" class="space-y-3">
+        <!-- La vista simple: una fila delgada por producto, para revisar de corrido. -->
+        <ul v-if="visible.length && vista === 'lista'" class="card divide-y divide-arena-100 overflow-hidden">
+          <li
+            v-for="product in visible"
+            :key="product._id"
+            class="flex items-center gap-3 px-4 py-2.5"
+          >
+            <span class="min-w-0 flex-1">
+              <span class="font-medium text-cacao-900">{{ product.name }}</span>
+              <span class="ml-1.5 text-xs text-piel-700">{{ product.portionLabel }}</span>
+            </span>
+
+            <span
+              v-if="miStock(product._id)"
+              class="tabular shrink-0 rounded-full bg-brote/15 px-2 py-0.5 text-xs font-semibold text-brote"
+            >
+              Tienes {{ miStock(product._id) }}
+            </span>
+
+            <span
+              class="tabular w-20 shrink-0 text-right text-sm font-semibold"
+              :class="
+                product.stock <= 0
+                  ? 'text-quemado'
+                  : product.stock <= product.minStock
+                    ? 'text-tostado-600'
+                    : 'text-piel-800'
+              "
+            >
+              bodega {{ product.stock }}
+            </span>
+
+            <span class="tabular hidden w-20 shrink-0 text-right text-sm text-piel-700 sm:block">
+              {{ money(product.price) }}
+            </span>
+          </li>
+        </ul>
+
+        <ul v-else-if="visible.length" class="space-y-3">
           <ProductRow
             v-for="product in visible"
             :key="product._id"
