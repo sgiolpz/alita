@@ -118,8 +118,8 @@ async function archive() {
       <div class="w-14 shrink-0 sm:w-16">
         <StockGauge :stock="product.stock" :min-stock="product.minStock" :scale="scale" />
         <p class="mt-1 text-center">
-          <span class="tabular text-lg leading-none font-semibold text-cacao-900">{{ product.stock }}</span>
-          <span class="ml-1 text-xs text-piel-700">porc.</span>
+          <span class="text-xs text-piel-700">bodega</span>
+          <span class="tabular ml-1 text-lg leading-none font-semibold text-cacao-900">{{ product.stock }}</span>
         </p>
       </div>
 

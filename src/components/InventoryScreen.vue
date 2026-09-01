@@ -173,9 +173,7 @@ async function restore(product: Product) {
               class="flex items-center justify-between gap-3 py-1"
             >
               <span>{{ producto.name }}</span>
-              <span class="tabular text-xs text-piel-700">
-                quedan {{ producto.stock }} · aviso desde {{ producto.minStock }}
-              </span>
+              <span class="tabular text-xs text-piel-700">quedan {{ producto.stock }}</span>
             </li>
           </ul>
         </details>

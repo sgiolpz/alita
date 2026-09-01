@@ -105,11 +105,14 @@ export const recentDays = query({
 
     const jornadas: {
       day: string;
-      sales: Doc<"sales">[];
+      sales: (Doc<"sales"> & { sellerName?: string })[];
       total: number;
       portions: number;
       fiado: number;
     }[] = [];
+
+    // El historial es de todos, así que cada venta dice quién la hizo.
+    const nombres = new Map((await ctx.db.query("users").collect()).map((u) => [u._id, u.name]));
 
     // Se recorre un día de más solo para saber si queda historia hacia atrás.
     let hayMas = false;
@@ -127,7 +130,10 @@ export const recentDays = query({
         jornadas.push(jornada);
       }
 
-      jornada.sales.push(sale);
+      jornada.sales.push({
+        ...sale,
+        sellerName: sale.sellerId ? (nombres.get(sale.sellerId) ?? "Cuenta eliminada") : undefined,
+      });
       jornada.total += sale.total;
       jornada.portions += sale.items.reduce((n, i) => n + i.quantity, 0);
       if (sale.customer && !sale.paidAt) jornada.fiado += sale.total;

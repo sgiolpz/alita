@@ -48,7 +48,7 @@ async function cobrarTodo(cliente: Cliente) {
 
 <template>
   <div class="space-y-6">
-    <section class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+    <section class="grid grid-cols-2 gap-3">
       <div class="card px-4 py-3">
         <p class="label mb-1">Por cobrar</p>
         <p class="tabular text-2xl leading-none font-semibold text-cacao-900">
@@ -60,15 +60,6 @@ async function cobrarTodo(cliente: Cliente) {
         <p class="label mb-1">Personas</p>
         <p class="tabular text-2xl leading-none font-semibold text-cacao-900">{{ clientes.length }}</p>
         <p class="mt-1 text-xs text-piel-700">te deben algo</p>
-      </div>
-      <div class="card col-span-2 px-4 py-3 sm:col-span-1">
-        <p class="label mb-1">Más antiguo</p>
-        <p class="text-2xl leading-none font-semibold text-cacao-900 first-letter:uppercase">
-          {{ resumen?.oldest ? daysAgo(resumen.oldest) : "—" }}
-        </p>
-        <p class="mt-1 text-xs text-piel-700">
-          {{ resumen?.oldest ? "espera el fiado más viejo" : "no hay nada pendiente" }}
-        </p>
       </div>
     </section>
 

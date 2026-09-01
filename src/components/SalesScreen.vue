@@ -44,6 +44,7 @@ type Sale = {
   customer?: string;
   paidAt?: number;
   sellerId?: string;
+  sellerName?: string;
   items: { name: string; quantity: number }[];
 };
 
@@ -341,43 +342,50 @@ async function cancelSale(saleId: string) {
           </div>
 
           <ul class="space-y-2">
-            <li
-              v-for="sale in jornada.sales"
-              :key="sale._id"
-              class="card flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3"
-            >
-              <span class="tabular text-sm text-piel-700">{{ time(sale.createdAt) }}</span>
-              <div class="min-w-0 flex-1">
-                <p class="truncate text-sm text-cacao-900">
-                  {{ sale.items.map((i) => i.quantity + "× " + i.name).join(" · ") }}
+            <!--
+              Dos líneas por venta: arriba cuándo, quién vendió y a quién se le fió;
+              abajo lo que se llevó y por cuánto.
+            -->
+            <li v-for="sale in jornada.sales" :key="sale._id" class="card px-4 py-3">
+              <div class="flex items-baseline gap-2">
+                <p class="min-w-0 flex-1 truncate text-xs text-piel-700">
+                  <span class="tabular">{{ time(sale.createdAt) }}</span>
+                  <template v-if="sale.sellerName"> · {{ sale.sellerName }}</template>
+                  <template v-if="sale.customer">
+                    ·
+                    <span :class="sale.paidAt ? 'text-brote' : 'font-semibold text-tostado-600'">
+                      {{ sale.customer }}
+                    </span>
+                  </template>
                 </p>
-                <p
-                  v-if="sale.customer"
-                  class="truncate text-xs"
-                  :class="sale.paidAt ? 'text-brote' : 'text-tostado-600'"
+
+                <button
+                  v-if="sale.customer && !sale.paidAt && esMia(sale)"
+                  class="shrink-0 text-sm font-medium text-tostado-600 underline-offset-4 hover:text-brote hover:underline"
+                  type="button"
+                  :disabled="setPaid.pending.value"
+                  @click="cobrar(sale)"
                 >
-                  <span class="font-semibold">{{ sale.paidAt ? "Pagó" : "Fiado a" }}</span>
-                  {{ sale.customer }}
-                </p>
+                  Cobrar
+                </button>
+                <button
+                  v-if="esMia(sale)"
+                  class="shrink-0 text-sm font-medium text-piel-700 underline-offset-4 hover:text-quemado hover:underline"
+                  type="button"
+                  @click="cancelSale(sale._id)"
+                >
+                  Anular
+                </button>
               </div>
-              <span class="tabular font-semibold text-piel-800">{{ money(sale.total) }}</span>
-              <button
-                v-if="sale.customer && !sale.paidAt && esMia(sale)"
-                class="text-sm font-medium text-tostado-600 underline-offset-4 hover:text-brote hover:underline"
-                type="button"
-                :disabled="setPaid.pending.value"
-                @click="cobrar(sale)"
-              >
-                Cobrar
-              </button>
-              <button
-                v-if="esMia(sale)"
-                class="text-sm font-medium text-piel-700 underline-offset-4 hover:text-quemado hover:underline"
-                type="button"
-                @click="cancelSale(sale._id)"
-              >
-                Anular
-              </button>
+
+              <p class="mt-0.5 flex items-baseline gap-2 text-sm">
+                <span class="min-w-0 flex-1 truncate text-cacao-900">
+                  {{ sale.items.map((i) => i.quantity + "× " + i.name).join(" · ") }}
+                </span>
+                <span class="tabular shrink-0 font-semibold text-piel-800">
+                  · {{ money(sale.total) }}
+                </span>
+              </p>
             </li>
           </ul>
         </div>
