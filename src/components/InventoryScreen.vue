@@ -54,12 +54,6 @@ const products = computed<Product[]>(() => (all.data.value ?? []) as Product[]);
 const active = computed(() => products.value.filter((p) => p.active));
 const archived = computed(() => products.value.filter((p) => !p.active));
 
-const visible = computed(() => {
-  const term = search.value.trim().toLowerCase();
-  if (!term) return active.value;
-  return active.value.filter((p) => p.name.toLowerCase().includes(term));
-});
-
 type Holder = { productId: string; userId: string; userName: string; stock: number };
 
 const holders = computed<Holder[]>(() => (reparto.data.value as Holder[] | undefined) ?? []);
@@ -85,6 +79,22 @@ function miStock(productId: string) {
   if (!miId.value) return 0;
   return holders.value.find((h) => h.productId === productId && h.userId === miId.value)?.stock ?? 0;
 }
+
+/*
+ * Primero lo que uno lleva encima, de más a menos: es lo que se está vendiendo y lo
+ * que se viene a mirar. Lo que no se lleva queda después, en orden alfabético.
+ */
+const visible = computed(() => {
+  const term = search.value.trim().toLowerCase();
+  const encontrados = term
+    ? active.value.filter((p) => p.name.toLowerCase().includes(term))
+    : [...active.value];
+
+  return encontrados.sort(
+    (a, b) =>
+      miStock(b._id) - miStock(a._id) || a.name.localeCompare(b.name, "es"),
+  );
+});
 
 const repartido = computed(() => holders.value.reduce((n, h) => n + h.stock, 0));
 
@@ -150,7 +160,7 @@ async function restore(product: Product) {
                 v-for="modo in (['lista', 'tarjetas'] as const)"
                 :key="modo"
                 type="button"
-                class="rounded-lg px-3 py-1.5 text-sm font-semibold transition"
+                class="rounded-lg px-3 py-2.5 text-sm font-semibold transition"
                 :class="vista === modo ? 'bg-cacao-900 text-arena-100' : 'text-piel-700 hover:bg-arena-100'"
                 :aria-pressed="vista === modo"
                 @click="vista = modo"
@@ -211,9 +221,11 @@ async function restore(product: Product) {
               Tienes {{ miStock(product._id) }}
             </span>
 
-            <span class="w-10 shrink-0 text-right sm:w-12">
+            <!-- La B dice de dónde sale el número sin gastar la palabra entera. -->
+            <span class="w-12 shrink-0 text-right sm:w-14">
+              <span class="text-xs text-piel-700">B</span>
               <span
-                class="tabular text-sm font-semibold"
+                class="tabular ml-1 text-sm font-semibold"
                 :class="
                   product.stock <= 0
                     ? 'text-quemado'
@@ -267,7 +279,7 @@ async function restore(product: Product) {
         <!-- Archivados ocupaba más que el propio inventario: ahora se pide. -->
         <details v-if="esAdmin && archived.length" class="group mt-8">
           <summary
-            class="flex cursor-pointer list-none items-center gap-2 text-piel-700 [&::-webkit-details-marker]:hidden"
+            class="flex cursor-pointer list-none items-center gap-2 py-2 text-piel-700 [&::-webkit-details-marker]:hidden"
           >
             <span class="label mb-0">Archivados</span>
             <span class="tabular text-sm">{{ archived.length }}</span>
@@ -307,7 +319,8 @@ async function restore(product: Product) {
             <span aria-hidden="true" class="text-piel-700 transition-transform group-open:rotate-180">▾</span>
           </summary>
 
-          <div class="mt-3 lg:mt-0">
+          <!-- En el teléfono el título ya lo dice la barra que se despliega. -->
+          <div class="mt-3 [&_h3]:hidden lg:mt-0 lg:[&_h3]:block">
             <ProductForm
               :product="editing"
               @saved="

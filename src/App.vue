@@ -97,7 +97,7 @@ function showToast(message: string) {
 </script>
 
 <template>
-  <div v-if="!convexReady" class="flex min-h-screen items-center justify-center px-4 py-10">
+  <div v-if="!convexReady" class="flex min-h-svh items-center justify-center px-4 py-10">
     <div class="card max-w-2xl p-8">
       <h2 class="font-display text-2xl font-bold text-cacao-900">Falta conectar la base de datos</h2>
       <p class="mt-2 text-piel-700">
@@ -116,15 +116,16 @@ function showToast(message: string) {
 
   <div
     v-else-if="usuario === undefined"
-    class="flex min-h-screen items-center justify-center text-piel-700"
+    class="flex min-h-svh items-center justify-center text-piel-700"
   >
     Abriendo Alita…
   </div>
 
   <LoginScreen v-else-if="usuario === null" @entro="(name) => showToast('Hola, ' + name + '.')" />
 
-  <div v-else class="min-h-screen">
-    <header class="relative bg-cacao-900 text-arena-100">
+  <div v-else class="min-h-svh">
+    <!-- safe-top: instalada en el iPhone, la cabecera se mete bajo la barra de estado. -->
+    <header class="safe-top relative bg-cacao-900 text-arena-100">
       <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-4 px-4 py-4 sm:px-6">
         <!-- El nombre es también la vuelta a casa: Ventas es donde se trabaja. -->
         <button
@@ -134,7 +135,7 @@ function showToast(message: string) {
           @click="irA('ventas')"
         >
           <!-- Alita, la pug que le da el nombre a la app. -->
-          <img src="/alita.png" alt="" class="h-10 w-auto shrink-0" />
+          <img src="/alita.png" alt="" class="h-9 w-auto shrink-0" />
           <h1 class="font-display text-2xl leading-none font-extrabold tracking-tight text-hueso">
             Alita
           </h1>
@@ -209,7 +210,7 @@ function showToast(message: string) {
           <div class="flex items-center gap-2">
             <span class="text-sm font-semibold text-arena-100">{{ usuario?.name }}</span>
             <button
-              class="rounded-lg border border-arena-300/30 px-3 py-1.5 text-xs font-semibold text-arena-200 transition hover:bg-cacao-950/60"
+              class="rounded-lg border border-arena-300/30 px-3 py-2.5 text-xs font-semibold text-arena-200 transition hover:bg-cacao-950/60 sm:py-1.5"
               type="button"
               :disabled="salir.pending.value"
               @click="cerrarSesion"
@@ -222,7 +223,7 @@ function showToast(message: string) {
       </div>
     </header>
 
-    <main class="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
+    <main class="safe-bottom mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
       <SalesScreen v-if="screen === 'ventas'" @toast="showToast" />
       <InventoryScreen v-else-if="screen === 'inventario'" @toast="showToast" />
       <DebtsScreen v-else-if="screen === 'fiados'" @toast="showToast" />
@@ -240,7 +241,7 @@ function showToast(message: string) {
   >
     <p
       v-if="toast"
-      class="fixed inset-x-4 bottom-5 z-50 mx-auto w-fit max-w-[90vw] rounded-full bg-cacao-900 px-5 py-3 text-center text-sm font-medium text-arena-100 shadow-lg"
+      class="fixed inset-x-4 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-50 mx-auto w-fit max-w-[90vw] rounded-full bg-cacao-900 px-5 py-3 text-center text-sm font-medium text-arena-100 shadow-lg"
       role="status"
     >
       {{ toast }}

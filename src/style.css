@@ -82,7 +82,14 @@
    * relleno es casi imposible de acertar.
    */
   .btn-link {
-    @apply -my-1 inline-flex items-center rounded-lg px-2 py-1.5 text-sm font-medium text-piel-700 underline-offset-4 transition hover:bg-arena-100 hover:underline disabled:cursor-not-allowed disabled:opacity-45;
+    @apply relative -my-1 inline-flex items-center rounded-lg px-2 py-1.5 text-sm font-medium text-piel-700 underline-offset-4 transition hover:bg-arena-100 hover:underline disabled:cursor-not-allowed disabled:opacity-45;
+  }
+
+  /* El dedo acierta un blanco mayor que el que se ve, sin engordar la fila. */
+  .btn-link::before {
+    content: "";
+    position: absolute;
+    inset: -0.4rem -0.25rem;
   }
 
   /*
@@ -100,6 +107,21 @@
 
   .card {
     @apply rounded-2xl border border-arena-200 bg-hueso shadow-[0_1px_0_rgb(255_255_255/0.9)_inset,0_10px_30px_-24px_rgb(51_32_15/0.6)];
+  }
+}
+
+/*
+ * Instalada en el teléfono, la app ocupa la pantalla entera: el contenido pasa por
+ * debajo de la barra de estado del iPhone y del indicador de inicio. Estas dos
+ * clases devuelven ese espacio; fuera de ahí valen cero y no cambian nada.
+ */
+@layer components {
+  .safe-top {
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom);
   }
 }
 

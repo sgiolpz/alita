@@ -22,7 +22,7 @@ async function entrar() {
 </script>
 
 <template>
-  <div class="flex min-h-screen items-center justify-center px-4 py-10">
+  <div class="safe-top safe-bottom flex min-h-svh items-center justify-center px-4 py-10">
     <form class="card w-full max-w-sm p-7" @submit.prevent="entrar">
       <div class="flex flex-col items-center text-center">
         <img src="/alita.png" alt="" class="h-20 w-auto" />

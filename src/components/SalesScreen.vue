@@ -327,7 +327,7 @@ async function cancelSale(saleId: string) {
           </button>
           <button
             v-if="lines.length"
-            class="w-full text-sm text-piel-700 underline-offset-4 hover:underline"
+            class="w-full rounded-lg py-2.5 text-sm text-piel-700 underline-offset-4 hover:bg-arena-100 hover:underline"
             type="button"
             @click="clear"
           >

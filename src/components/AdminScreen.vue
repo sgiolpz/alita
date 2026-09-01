@@ -270,11 +270,12 @@ async function crearCuenta() {
                 required
               />
             </div>
-            <label class="flex items-center gap-2.5 text-sm text-piel-800">
+            <!-- La fila entera es el blanco: una casilla de 16 px no se acierta con el dedo. -->
+            <label class="flex cursor-pointer items-center gap-2.5 py-2 text-sm text-piel-800">
               <input
                 v-model="nuevo.admin"
                 type="checkbox"
-                class="h-4 w-4 rounded border-arena-300 accent-piel-700"
+                class="h-5 w-5 rounded border-arena-300 accent-piel-700"
               />
               También administra usuarios
             </label>
