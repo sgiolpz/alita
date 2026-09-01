@@ -222,10 +222,11 @@ async function restore(product: Product) {
             </span>
 
             <!-- La B dice de dónde sale el número sin gastar la palabra entera. -->
-            <span class="w-12 shrink-0 text-right sm:w-14">
-              <span class="text-xs text-piel-700">B</span>
+            <!-- En fila y centradas: la B es más chica y por línea base quedaba hundida. -->
+            <span class="flex w-12 shrink-0 items-center justify-end gap-1 sm:w-14">
+              <span class="text-xs leading-none text-piel-700">B</span>
               <span
-                class="tabular ml-1 text-sm font-semibold"
+                class="tabular text-sm leading-none font-semibold"
                 :class="
                   product.stock <= 0
                     ? 'text-quemado'
