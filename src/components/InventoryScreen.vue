@@ -135,7 +135,12 @@ async function restore(product: Product) {
       </div>
     </section>
 
-    <div class="grid gap-6" :class="esAdmin ? 'lg:grid-cols-[minmax(0,1fr)_360px]' : ''">
+    <!-- minmax(0,1fr) también en el teléfono: sin eso la columna crece con el
+         contenido más largo y la pantalla se va de lado. -->
+    <div
+      class="grid grid-cols-[minmax(0,1fr)] gap-6"
+      :class="esAdmin ? 'lg:grid-cols-[minmax(0,1fr)_360px]' : ''"
+    >
       <section class="order-2 lg:order-1">
         <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
           <div class="flex flex-wrap items-center gap-3">
@@ -206,8 +211,7 @@ async function restore(product: Product) {
               Tienes {{ miStock(product._id) }}
             </span>
 
-            <span class="w-16 shrink-0 text-right sm:w-20">
-              <span class="label mb-0 block">bodega</span>
+            <span class="w-10 shrink-0 text-right sm:w-12">
               <span
                 class="tabular text-sm font-semibold"
                 :class="

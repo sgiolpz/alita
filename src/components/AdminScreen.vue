@@ -86,7 +86,7 @@ async function crearCuenta() {
 </script>
 
 <template>
-  <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+  <div class="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
     <section class="order-2 lg:order-1">
       <h2 class="font-display mb-3 text-2xl font-bold text-cacao-900">Usuarios</h2>
 

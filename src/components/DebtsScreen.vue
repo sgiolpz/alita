@@ -28,17 +28,24 @@ const puedoCobrar = (sale: Sale) =>
 
 const abierto = ref<string | null>(null);
 
+// Cobrar mueve la caja de quien vendió, así que se pregunta antes: una venta suelta
+// por su identificador, y la cuenta entera por el nombre del cliente.
+const porCobrar = ref<string | null>(null);
+const porCobrarTodo = ref<string | null>(null);
+
 const resumen = computed(
   () => debts.data.value as { clientes: Cliente[]; total: number; oldest: number | null } | undefined,
 );
 const clientes = computed<Cliente[]>(() => resumen.value?.clientes ?? []);
 
 async function cobrarVenta(sale: Sale, customer: string) {
+  porCobrar.value = null;
   const done = await setPaid.run({ saleId: sale._id as never, paid: true });
   if (done !== undefined) emit("toast", `${customer} pagó ${money(sale.total)}.`);
 }
 
 async function cobrarTodo(cliente: Cliente) {
+  porCobrarTodo.value = null;
   for (const sale of cliente.sales) {
     await setPaid.run({ saleId: sale._id as never, paid: true });
   }
@@ -84,7 +91,28 @@ async function cobrarTodo(cliente: Cliente) {
               {{ money(cliente.total) }}
             </p>
 
-            <div class="flex w-full gap-2 sm:w-auto">
+            <div
+              v-if="porCobrarTodo === cliente.customer"
+              class="flex w-full flex-wrap items-center gap-2 sm:w-auto"
+            >
+              <span class="text-sm text-piel-800">
+                ¿Cobrar <span class="tabular font-semibold">{{ money(cliente.total) }}</span> a
+                {{ cliente.customer }}?
+              </span>
+              <button
+                class="btn-primary text-sm"
+                type="button"
+                :disabled="setPaid.pending.value"
+                @click="cobrarTodo(cliente)"
+              >
+                Sí, cobrar
+              </button>
+              <button class="btn-ghost text-sm" type="button" @click="porCobrarTodo = null">
+                Mejor no
+              </button>
+            </div>
+
+            <div v-else class="flex w-full gap-2 sm:w-auto">
               <button
                 class="btn-ghost text-sm"
                 type="button"
@@ -96,8 +124,7 @@ async function cobrarTodo(cliente: Cliente) {
                 v-if="cliente.sales.every(puedoCobrar)"
                 class="btn-primary text-sm"
                 type="button"
-                :disabled="setPaid.pending.value"
-                @click="cobrarTodo(cliente)"
+                @click="porCobrarTodo = cliente.customer"
               >
                 Cobrar todo
               </button>
@@ -118,12 +145,27 @@ async function cobrarTodo(cliente: Cliente) {
                 <span class="tabular min-w-0 flex-1 text-sm text-piel-700 sm:order-1 sm:flex-none">
                   {{ shortDate(sale.createdAt) }}
                 </span>
+                <span
+                  v-if="porCobrar === sale._id"
+                  class="flex shrink-0 items-baseline gap-1 sm:order-4"
+                >
+                  <span class="text-xs text-piel-700">¿Cobrar?</span>
+                  <button
+                    class="btn-link font-semibold text-brote"
+                    type="button"
+                    :disabled="setPaid.pending.value"
+                    @click="cobrarVenta(sale, cliente.customer)"
+                  >
+                    Sí
+                  </button>
+                  <button class="btn-link" type="button" @click="porCobrar = null">No</button>
+                </span>
+
                 <button
-                  v-if="puedoCobrar(sale)"
+                  v-else-if="puedoCobrar(sale)"
                   class="btn-link shrink-0 hover:text-brote sm:order-4"
                   type="button"
-                  :disabled="setPaid.pending.value"
-                  @click="cobrarVenta(sale, cliente.customer)"
+                  @click="porCobrar = sale._id"
                 >
                   Marcar pagada
                 </button>

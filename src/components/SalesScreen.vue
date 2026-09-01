@@ -124,7 +124,11 @@ async function confirm() {
   }
 }
 
+// Cobrar mueve la caja de quien vendió, así que se pregunta antes.
+const porCobrar = ref<string | null>(null);
+
 async function cobrar(sale: Sale) {
+  porCobrar.value = null;
   const done = await setPaid.run({ saleId: sale._id as never, paid: true });
   if (done !== undefined) emit("toast", (sale.customer ?? "El cliente") + " pagó " + money(sale.total) + ".");
 }
@@ -163,7 +167,8 @@ async function cancelSale(saleId: string) {
             <div class="flex items-start gap-1.5">
               <h3 class="font-display min-w-0 flex-1 text-sm leading-snug font-bold text-cacao-900">
                 {{ product.name }}
-                <span class="font-sans ml-0.5 text-xs font-medium whitespace-nowrap text-piel-700">
+                <!-- Sin nowrap: una mezcla larga no cabía en la tarjeta y se salía de la pantalla. -->
+                <span class="font-sans ml-0.5 text-xs font-medium text-piel-700">
                   {{ product.portionLabel }}
                 </span>
               </h3>
@@ -373,24 +378,39 @@ async function cancelSale(saleId: string) {
                   <template v-if="sale.sellerName"> · {{ sale.sellerName }}</template>
                 </p>
 
-                <span class="flex shrink-0 gap-1 xl:order-5">
-                  <button
-                    v-if="sale.customer && !sale.paidAt && esMia(sale)"
-                    class="btn-link text-tostado-600 hover:text-brote"
-                    type="button"
-                    :disabled="setPaid.pending.value"
-                    @click="cobrar(sale)"
-                  >
-                    Cobrar
-                  </button>
-                  <button
-                    v-if="esMia(sale)"
-                    class="btn-link hover:text-quemado"
-                    type="button"
-                    @click="cancelSale(sale._id)"
-                  >
-                    Anular
-                  </button>
+                <span class="flex shrink-0 items-baseline gap-1 xl:order-5">
+                  <!-- Al cobrar, la fila pregunta en su sitio en vez de abrir un diálogo. -->
+                  <template v-if="porCobrar === sale._id">
+                    <span class="text-xs text-piel-700">¿Cobrar?</span>
+                    <button
+                      class="btn-link font-semibold text-brote"
+                      type="button"
+                      :disabled="setPaid.pending.value"
+                      @click="cobrar(sale)"
+                    >
+                      Sí
+                    </button>
+                    <button class="btn-link" type="button" @click="porCobrar = null">No</button>
+                  </template>
+
+                  <template v-else>
+                    <button
+                      v-if="sale.customer && !sale.paidAt && esMia(sale)"
+                      class="btn-link text-tostado-600 hover:text-brote"
+                      type="button"
+                      @click="porCobrar = sale._id"
+                    >
+                      Cobrar
+                    </button>
+                    <button
+                      v-if="esMia(sale)"
+                      class="btn-link hover:text-quemado"
+                      type="button"
+                      @click="cancelSale(sale._id)"
+                    >
+                      Anular
+                    </button>
+                  </template>
                 </span>
               </div>
 

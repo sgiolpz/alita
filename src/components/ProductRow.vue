@@ -127,7 +127,10 @@ async function archive() {
 
       <div class="min-w-0 flex-1">
         <div class="flex flex-wrap items-center gap-2">
-          <h3 class="font-display text-lg leading-tight font-bold text-cacao-900">{{ product.name }}</h3>
+          <!-- break-words: un nombre largo sin espacios se cortaba contra el borde de la tarjeta. -->
+          <h3 class="font-display text-lg leading-tight font-bold break-words text-cacao-900">
+            {{ product.name }}
+          </h3>
           <span class="chip" :class="state.class">{{ state.label }}</span>
           <span v-if="loMio" class="chip bg-brote/15 text-brote">
             Tienes <span class="tabular">{{ loMio }}</span>
