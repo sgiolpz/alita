@@ -136,7 +136,7 @@ async function cobrar(sale: Sale) {
 async function cancelSale(saleId: string) {
   const hecho = await removeSale.run({ saleId: saleId as never });
   if (hecho === undefined) return;
-  emit("toast", "Venta anulada. Las porciones volvieron a lo que llevas.");
+  emit("toast", "Venta anulada. Las porciones volvieron a lo que tienes.");
 }
 </script>
 
@@ -195,7 +195,7 @@ async function cancelSale(saleId: string) {
               >
                 <template v-if="product.stock <= 0">Sin stock</template>
                 <template v-else>
-                  Llevas <span class="tabular text-sm">{{ product.stock }}</span>
+                  Tienes <span class="tabular text-sm">{{ product.stock }}</span>
                 </template>
               </span>
             </div>
@@ -204,15 +204,15 @@ async function cancelSale(saleId: string) {
       </ul>
 
       <p v-else-if="products.loading.value" class="card p-8 text-center text-piel-700">
-        Cargando lo que llevas…
+        Cargando lo que tienes…
       </p>
 
       <div v-else-if="search" class="card p-8 text-center text-piel-700">
-        No llevas ningún producto que se llame así.
+        No tienes ningún producto que se llame así.
       </div>
 
       <div v-else class="card p-8 text-center">
-        <p class="font-display text-lg font-bold text-cacao-900">Todavía no llevas nada</p>
+        <p class="font-display text-lg font-bold text-cacao-900">Todavía no tienes nada</p>
         <p class="mt-1 text-sm text-piel-700">
           Se vende lo que te entregan de la bodega. Pide una entrega desde Inventario y
           aparecerá aquí.

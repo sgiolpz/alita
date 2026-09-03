@@ -37,7 +37,7 @@ export const create = mutation({
       const lleva = holding?.stock ?? 0;
       if (lleva < quantity) {
         throw new ConvexError(
-          `Llevas ${lleva} de ${product.name} y estás vendiendo ${quantity}.`,
+          `Tienes ${lleva} de ${product.name} y estás vendiendo ${quantity}.`,
         );
       }
       lines.push({

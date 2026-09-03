@@ -218,7 +218,7 @@ async function submit() {
 
       <!-- La mezcla: una bolsa con varias cosas dentro, pero un solo producto. -->
       <div v-if="form.modo === 'mezcla'">
-        <span class="label">Lo que lleva cada bolsa</span>
+        <span class="label">Lo que tiene cada bolsa</span>
         <ul class="space-y-2">
           <li v-for="(elemento, i) in form.elementos" :key="i" class="flex items-center gap-2">
             <input
@@ -234,7 +234,7 @@ async function submit() {
               type="number"
               min="1"
               :step="elemento.portionType === 'gramos' ? 10 : 1"
-              :aria-label="`Cuánto lleva de ${elemento.name || 'ese elemento'}`"
+              :aria-label="`Cuánto tiene de ${elemento.name || 'ese elemento'}`"
               required
             />
             <!-- Abreviado porque al lado del nombre no cabe más; la frase de abajo lo dice entero. -->

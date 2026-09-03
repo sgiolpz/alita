@@ -94,7 +94,7 @@ export const devolver = mutation({
     const quien = await requireUser(ctx, token);
     // Cada quien devuelve lo suyo; quien administra puede devolver lo de cualquiera.
     if (quien._id !== userId && quien.admin !== true) {
-      throw new ConvexError("Solo puedes devolver lo que llevas tú.");
+      throw new ConvexError("Solo puedes devolver lo que tienes tú.");
     }
     if (!Number.isInteger(quantity) || quantity <= 0) {
       throw new ConvexError("Ingresa una cantidad entera mayor que cero.");
@@ -106,7 +106,7 @@ export const devolver = mutation({
     const holding = await buscarCarga(ctx, userId, productId);
     const lleva = holding?.stock ?? 0;
     if (lleva < quantity) {
-      throw new ConvexError(`Solo lleva ${lleva} de ${product.name} y está devolviendo ${quantity}.`);
+      throw new ConvexError(`Solo tiene ${lleva} de ${product.name} y está devolviendo ${quantity}.`);
     }
 
     const enBodega = product.stock + quantity;

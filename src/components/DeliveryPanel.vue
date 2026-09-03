@@ -103,7 +103,7 @@ async function mover(direccion: "entregar" | "devolver") {
 
     <p class="mt-3 text-xs text-piel-700">
       <template v-if="persona">
-        {{ elegida?.name }} lleva <span class="tabular font-semibold">{{ lleva }}</span> ·
+        {{ elegida?.name }} tiene <span class="tabular font-semibold">{{ lleva }}</span> ·
       </template>
       En bodega quedan <span class="tabular font-semibold">{{ product.stock }}</span>
     </p>
