@@ -77,7 +77,8 @@ async function cobrarTodo(cliente: Cliente) {
         <li v-for="cliente in clientes" :key="cliente.customer" class="card overflow-hidden">
           <div class="flex flex-wrap items-center gap-x-4 gap-y-3 p-4">
             <div class="min-w-0 flex-1">
-              <h3 class="font-display text-lg leading-tight font-bold text-cacao-900">
+              <!-- Un 15% menos que text-lg: los nombres en mayúsculas piden menos cuerpo. -->
+              <h3 class="font-display text-[0.956rem] leading-tight font-bold text-cacao-900">
                 {{ cliente.customer }}
               </h3>
               <p class="text-sm text-piel-700">

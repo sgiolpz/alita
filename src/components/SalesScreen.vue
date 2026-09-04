@@ -419,7 +419,7 @@ async function cancelSale(saleId: string) {
                   {{ sale.items.map((i) => i.quantity + "× " + i.name).join(" · ") }}
                 </p>
                 <span
-                  class="tabular shrink-0 font-semibold text-piel-800 xl:order-4 xl:w-24 xl:text-right"
+                  class="tabular shrink-0 font-semibold text-piel-800 xl:order-4 xl:w-20 xl:text-right"
                 >
                   {{ money(sale.total) }}
                 </span>
@@ -428,7 +428,7 @@ async function cancelSale(saleId: string) {
               <!-- Lo fiado se dice aparte: es lo que queda pendiente de esa venta. -->
               <p
                 v-if="sale.customer"
-                class="truncate text-xs xl:order-3 xl:w-36 xl:shrink-0 xl:text-right"
+                class="truncate text-xs xl:order-3 xl:w-48 xl:shrink-0 xl:text-right"
                 :class="sale.paidAt ? 'text-brote' : 'text-tostado-600'"
               >
                 <span class="font-semibold">{{ sale.paidAt ? "Pagó" : "Fiado a" }}</span>
