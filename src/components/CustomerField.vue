@@ -36,6 +36,12 @@ const sugerencias = computed<Customer[]>(() => {
 
 const visible = computed(() => abierto.value && sugerencias.value.length > 0);
 
+/** Cada tecla actualiza el nombre, componga el teclado o no. */
+function alEscribir(evento: Event) {
+  model.value = (evento.target as HTMLInputElement).value;
+  marcado.value = -1;
+}
+
 function mover(paso: number) {
   if (!visible.value) {
     abierto.value = true;
@@ -68,12 +74,20 @@ function cerrar() {
 <template>
   <div class="relative">
     <label class="label" :for="inputId">Fiado a</label>
+    <!--
+      El valor se asigna a mano en vez de con v-model: v-model ignora lo que se
+      escribe mientras el teclado está componiendo una palabra, y los teclados de
+      Android componen todas. Con v-model la lista no se filtraba hasta el espacio.
+    -->
     <input
       :id="inputId"
-      v-model="model"
+      :value="model"
       class="field"
       placeholder="Nombre o apodo"
       autocomplete="off"
+      autocapitalize="words"
+      autocorrect="off"
+      spellcheck="false"
       role="combobox"
       aria-autocomplete="list"
       :aria-expanded="visible"
@@ -81,7 +95,7 @@ function cerrar() {
       :aria-activedescendant="visible && marcado >= 0 ? `${listId}-${marcado}` : undefined"
       @focus="abierto = true"
       @blur="cerrar"
-      @input="marcado = -1"
+      @input="alEscribir"
       @keydown.down.prevent="mover(1)"
       @keydown.up.prevent="mover(-1)"
       @keydown.enter="confirmar"
