@@ -53,6 +53,14 @@ const form = reactive(blank());
 const nameInput = ref<HTMLInputElement | null>(null);
 
 /** Lo escrito es por porción; esto es lo que sale por toda la primera tanda. */
+/*
+ * Las flechas del precio suben de mil en mil, que es como se piensan los precios,
+ * pero escribir $2.490 tiene que seguir valiendo. Como el paso de un campo numérico
+ * decide las dos cosas —cuánto salta y qué se acepta—, solo vale 1000 mientras el
+ * precio esté en un múltiplo; en cuanto deja de estarlo, baja a 1 y no rechaza nada.
+ */
+const pasoPrecio = computed(() => (Number(form.price) % 1000 === 0 ? 1000 : 1));
+
 const totalTanda = computed(() =>
   form.costo === "" ? 0 : Math.round(Number(form.costo)) * Number(form.stock),
 );
@@ -302,7 +310,7 @@ async function submit() {
             class="field tabular"
             type="number"
             min="0"
-            step="1"
+            :step="pasoPrecio"
             required
           />
         </div>

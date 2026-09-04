@@ -17,6 +17,8 @@ type Product = {
   stock: number;
   minStock: number;
   active: boolean;
+  // Lo que costó cada porción la última vez que entró una tanda, si se anotó.
+  lastUnitCost?: number;
   // Si es una mezcla, lo que lleva dentro la bolsa.
   components?: { name: string; portionType: "gramos" | "unidad"; portionSize: number }[];
 };
@@ -67,7 +69,8 @@ const loMio = computed(() => props.holders.find((h) => h.userId === props.miId)?
 function open(next: "agregar" | "ajustar" | "entregar" | "movimientos" | "archivar") {
   panel.value = panel.value === next ? "none" : next;
   counted.value = props.product.stock;
-  costo.value = "";
+  // Lo que se pagó la última vez viene puesto: casi siempre se repite, y si no, se escribe encima.
+  costo.value = next === "agregar" ? (props.product.lastUnitCost ?? "") : "";
   note.value = "";
 }
 
@@ -275,8 +278,13 @@ async function archive() {
         <button class="btn-ghost" type="button" @click="panel = 'none'">Cerrar</button>
       </div>
       <p v-if="panel === 'agregar'" class="mt-3 text-xs text-piel-700">
-        Lo que te costó una sola {{ product.portionType === "unidad" ? "unidad" : "bolsa" }}. Sirve
-        para saber después cuánto ganas con cada porción; si no lo sabes ahora, déjalo en blanco.
+        <template v-if="product.lastUnitCost !== undefined">
+          Viene lo de la última tanda; cámbialo si esta vez pagaste otra cosa.
+        </template>
+        <template v-else>
+          Lo que te costó una sola {{ product.portionType === "unidad" ? "unidad" : "bolsa" }}. Sirve
+          para saber después cuánto ganas con cada porción; si no lo sabes ahora, déjalo en blanco.
+        </template>
         <template v-if="totalTanda > 0">
           Por las {{ amount }} pagas <span class="tabular font-semibold">{{ money(totalTanda) }}</span>.
         </template>

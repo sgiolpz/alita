@@ -1,9 +1,10 @@
 import { ConvexError, v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { mutation, query, type QueryCtx } from "./_generated/server";
 import { componentType, portionType } from "./schema";
 import { requireAdmin, requireUser } from "./auth";
 import { porcionDeMezcla, portionLabel } from "./formato";
 import type { Elemento } from "./formato";
+import type { Id } from "./_generated/dataModel";
 
 export const list = query({
   args: { token: v.string(), includeArchived: v.optional(v.boolean()) },
@@ -14,9 +15,17 @@ export const list = query({
       ? await ctx.db.query("products").collect()
       : await ctx.db.query("products").withIndex("by_active", (q) => q.eq("active", true)).collect();
 
-    return products
-      .map((p) => ({ ...p, portionLabel: portionLabel(p) }))
-      .sort((a, b) => a.name.localeCompare(b.name, "es"));
+    const conCosto = await Promise.all(
+      products.map(async (p) => ({
+        ...p,
+        portionLabel: portionLabel(p),
+        // Lo que costó cada porción la última vez que entró una tanda: al sumar
+        // stock el formulario lo propone, porque el precio rara vez cambia.
+        lastUnitCost: await ultimoCostoPorPorcion(ctx, p._id),
+      })),
+    );
+
+    return conCosto.sort((a, b) => a.name.localeCompare(b.name, "es"));
   },
 });
 
@@ -206,6 +215,19 @@ function revisarMezcla(components: Elemento[] | undefined) {
 }
 
 /** Lo que se pagó por una tanda: opcional, pero si viene tiene que ser plata de verdad. */
+/** La última entrada con precio anotado, repartida entre las porciones que trajo. */
+async function ultimoCostoPorPorcion(ctx: QueryCtx, productId: Id<"products">) {
+  const ultima = await ctx.db
+    .query("stockMoves")
+    .withIndex("by_product", (q) => q.eq("productId", productId))
+    .order("desc")
+    .filter((q) => q.and(q.eq(q.field("kind"), "entrada"), q.neq(q.field("cost"), undefined)))
+    .first();
+
+  if (!ultima || ultima.cost === undefined || ultima.quantity <= 0) return undefined;
+  return Math.round(ultima.cost / ultima.quantity);
+}
+
 function exigirCosto(cost: number | undefined) {
   if (cost === undefined) return;
   if (!Number.isInteger(cost) || cost < 0) {

@@ -16,6 +16,8 @@ type Product = {
   stock: number;
   minStock: number;
   active: boolean;
+  // Lo que costó cada porción la última vez que entró una tanda, si se anotó.
+  lastUnitCost?: number;
   // Si es una mezcla, lo que lleva dentro la bolsa.
   components?: { name: string; portionType: "gramos" | "unidad"; portionSize: number }[];
 };
