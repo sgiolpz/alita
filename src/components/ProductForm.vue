@@ -89,6 +89,15 @@ function setModo(modo: Modo) {
   }
 }
 
+/*
+ * La bolsa que se vende va en múltiplos de 10, pero dentro de una mezcla se mide
+ * más fino: la del negocio lleva 35 g de maní. Ahí el escalón es de 5.
+ */
+function acomodar(elemento: Elemento) {
+  if (elemento.portionType !== "gramos") return;
+  elemento.portionSize = Math.max(5, Math.round(Number(elemento.portionSize) / 5) * 5);
+}
+
 function agregarElemento() {
   form.elementos.push(elementoEnBlanco());
 }
@@ -232,8 +241,8 @@ async function submit() {
               v-model.number="elemento.portionSize"
               class="field tabular w-16 shrink-0 px-2"
               type="number"
-              min="1"
-              :step="elemento.portionType === 'gramos' ? 10 : 1"
+              :min="elemento.portionType === 'gramos' ? 5 : 1"
+              :step="elemento.portionType === 'gramos' ? 5 : 1"
               :aria-label="`Cuánto tiene de ${elemento.name || 'ese elemento'}`"
               required
             />
@@ -242,6 +251,7 @@ async function submit() {
               v-model="elemento.portionType"
               class="field w-16 shrink-0 px-2"
               :aria-label="`Cómo se mide ${elemento.name || 'ese elemento'}`"
+              @change="acomodar(elemento)"
             >
               <option value="gramos">g</option>
               <option value="unidad">u.</option>
@@ -270,12 +280,16 @@ async function submit() {
           <label class="label" for="pf-size">
             {{ form.portionType === "gramos" ? "Gramos" : "Unidades" }}
           </label>
+          <!--
+            El mínimo va en el mismo escalón que el paso: con min 1 y paso 10 el
+            navegador solo aceptaba 1, 11, 21… y rechazaba 100.
+          -->
           <input
             id="pf-size"
             v-model.number="form.portionSize"
             class="field tabular"
             type="number"
-            min="1"
+            :min="form.portionType === 'gramos' ? 10 : 1"
             :step="form.portionType === 'gramos' ? 10 : 1"
             required
           />
@@ -288,7 +302,7 @@ async function submit() {
             class="field tabular"
             type="number"
             min="0"
-            step="1000"
+            step="1"
             required
           />
         </div>
@@ -316,7 +330,7 @@ async function submit() {
             class="field tabular"
             type="number"
             min="0"
-            step="100"
+            step="1"
             inputmode="numeric"
             placeholder="Opcional"
           />

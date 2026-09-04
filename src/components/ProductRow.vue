@@ -249,7 +249,7 @@ async function archive() {
             class="field tabular"
             type="number"
             min="0"
-            step="500"
+            step="1"
             inputmode="numeric"
             placeholder="Opcional"
           />
