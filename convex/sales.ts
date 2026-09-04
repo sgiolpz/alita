@@ -3,7 +3,7 @@ import type { Doc } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx } from "./_generated/server";
 import { requireUser } from "./auth";
 import { anotar, detalleVenta, porcionesDe } from "./cash";
-import { portionLabel } from "./formato";
+import { claveDeCliente, nombreDeCliente, portionLabel } from "./formato";
 import { buscarCarga, sumarCarga } from "./holdings";
 
 export const create = mutation({
@@ -56,7 +56,7 @@ export const create = mutation({
 
     const now = Date.now();
     const total = lines.reduce((sum, l) => sum + l.line.subtotal, 0);
-    const nombre = customer?.trim() || undefined;
+    const nombre = customer ? nombreDeCliente(customer) || undefined : undefined;
     const saleId = await ctx.db.insert("sales", {
       items: lines.map((l) => l.line),
       total,
@@ -132,6 +132,7 @@ export const recentDays = query({
 
       jornada.sales.push({
         ...sale,
+        customer: sale.customer ? nombreDeCliente(sale.customer) : undefined,
         sellerName: sale.sellerId ? (nombres.get(sale.sellerId) ?? "Cuenta eliminada") : undefined,
       });
       jornada.total += sale.total;
@@ -167,7 +168,7 @@ function exigirDueño(
 
 /** Deja el nombre listo para la próxima vez que esa persona pida fiado. */
 async function recordarCliente(ctx: MutationCtx, nombre: string, cuando: number) {
-  const key = nombre.toLocaleLowerCase("es");
+  const key = claveDeCliente(nombre);
   const existente = await ctx.db
     .query("customers")
     .withIndex("by_key", (q) => q.eq("key", key))
@@ -205,7 +206,7 @@ export const setPaid = mutation({
         kind: paid ? "venta" : "anulacion",
         amount: paid ? sale.total : -sale.total,
         portions: paid ? porciones : -porciones,
-        note: `${sale.customer} · ${detalleVenta(sale.items)}`,
+        note: `${nombreDeCliente(sale.customer)} · ${detalleVenta(sale.items)}`,
         saleId,
       });
     }
@@ -229,10 +230,10 @@ export const debts = query({
     >();
 
     for (const sale of pendientes) {
-      const nombre = sale.customer?.trim();
+      const nombre = sale.customer ? nombreDeCliente(sale.customer) : "";
       if (!nombre) continue;
       // "doña marta" y "Doña Marta" son la misma persona.
-      const clave = nombre.toLocaleLowerCase("es");
+      const clave = claveDeCliente(nombre);
       const actual = porCliente.get(clave);
       if (actual) {
         actual.total += sale.total;

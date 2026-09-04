@@ -2,6 +2,7 @@
 import { computed, ref, useId } from "vue";
 import { api } from "../../convex/_generated/api";
 import { useQuery } from "../lib/convex";
+import { nombreDeCliente } from "../../convex/formato";
 import { money } from "../lib/format";
 
 type Customer = { name: string; key: string };
@@ -36,9 +37,15 @@ const sugerencias = computed<Customer[]>(() => {
 
 const visible = computed(() => abierto.value && sugerencias.value.length > 0);
 
-/** Cada tecla actualiza el nombre, componga el teclado o no. */
+/**
+ * Cada tecla actualiza el nombre, componga el teclado o no, y lo deja en mayúsculas:
+ * así se guarda, y verlo tal cual mientras se escribe evita la sorpresa después.
+ */
 function alEscribir(evento: Event) {
-  model.value = (evento.target as HTMLInputElement).value;
+  const campo = evento.target as HTMLInputElement;
+  const enMayusculas = campo.value.toLocaleUpperCase("es");
+  if (campo.value !== enMayusculas) campo.value = enMayusculas;
+  model.value = enMayusculas;
   marcado.value = -1;
 }
 
@@ -85,7 +92,7 @@ function cerrar() {
       class="field"
       placeholder="Nombre o apodo"
       autocomplete="off"
-      autocapitalize="words"
+      autocapitalize="characters"
       autocorrect="off"
       spellcheck="false"
       role="combobox"
@@ -116,10 +123,10 @@ function cerrar() {
         :aria-selected="i === marcado"
         class="flex cursor-pointer items-baseline justify-between gap-3 px-3 py-2 text-sm"
         :class="i === marcado ? 'bg-arena-100 text-cacao-900' : 'text-piel-800'"
-        @mousedown.prevent="elegir(cliente.name)"
+        @mousedown.prevent="elegir(nombreDeCliente(cliente.name))"
         @mouseenter="marcado = i"
       >
-        <span class="truncate font-medium">{{ cliente.name }}</span>
+        <span class="truncate font-medium">{{ nombreDeCliente(cliente.name) }}</span>
         <span v-if="deudas.get(cliente.key)" class="tabular shrink-0 text-xs text-tostado-600">
           debe {{ money(deudas.get(cliente.key)!) }}
         </span>

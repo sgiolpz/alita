@@ -4,6 +4,20 @@
  * un monto se leen igual vengan de donde vengan. No importa nada del servidor.
  */
 
+/**
+ * El nombre de un fiado, tal como se guarda y se muestra: en mayúsculas y sin
+ * espacios de más. Una sola forma por persona, se escriba como se escriba, así
+ * "doña marta" y "Doña  Marta" son la misma y no hay que confiar en el CSS.
+ */
+export function nombreDeCliente(nombre: string) {
+  return nombre.trim().replace(/\s+/g, " ").toLocaleUpperCase("es");
+}
+
+/** La forma con la que se busca y se agrupa: la misma, en minúsculas. */
+export function claveDeCliente(nombre: string) {
+  return nombreDeCliente(nombre).toLocaleLowerCase("es");
+}
+
 export type Medida = { portionType: "gramos" | "unidad"; portionSize: number };
 
 /** Un elemento de una mezcla: qué es y cuánto va de eso en cada bolsa. */
