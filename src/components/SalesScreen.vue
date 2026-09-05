@@ -147,12 +147,20 @@ async function cancelSale(saleId: string) {
     <section class="lg:col-start-1 lg:row-start-1">
       <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
         <h2 class="font-display text-2xl font-bold text-cacao-900">Registrar venta</h2>
+        <!--
+          Sin v-model, igual que el campo de fiado: v-model descarta lo que se
+          escribe mientras el teclado compone una palabra, y los de Android componen
+          todas. Con él la lista no se filtraba hasta el espacio.
+        -->
         <input
-          v-model="search"
+          :value="search"
           class="field sm:max-w-56"
           type="search"
+          autocorrect="off"
+          spellcheck="false"
           placeholder="Buscar producto"
           aria-label="Buscar producto"
+          @input="search = ($event.target as HTMLInputElement).value"
         />
       </div>
 

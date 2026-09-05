@@ -172,12 +172,20 @@ async function restore(product: Product) {
               </button>
             </div>
           </div>
+          <!--
+            Sin v-model, igual que el campo de fiado: v-model descarta lo que se
+            escribe mientras el teclado compone una palabra, y los de Android componen
+            todas. Con él la lista no se filtraba hasta el espacio.
+          -->
           <input
-            v-model="search"
+            :value="search"
             class="field sm:max-w-56"
             type="search"
+            autocorrect="off"
+            spellcheck="false"
             placeholder="Buscar producto"
             aria-label="Buscar producto"
+            @input="search = ($event.target as HTMLInputElement).value"
           />
         </div>
 
