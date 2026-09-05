@@ -42,8 +42,31 @@ const resumen = computed(
       | { clientes: Cliente[]; vendedores: Vendedor[]; total: number; oldest: number | null }
       | undefined,
 );
-const clientes = computed<Cliente[]>(() => resumen.value?.clientes ?? []);
+/*
+ * "Quién debe" es la lista de cobros propios: solo los fiados que salieron de las
+ * ventas de quien está mirando, con su total y su antigüedad recalculados sobre
+ * esas ventas. Lo que le deben a los demás se ve arriba, en "A quién le deben".
+ */
+const clientes = computed<Cliente[]>(() => {
+  const mi = quien.value?._id;
+  if (!mi) return [];
+
+  return (resumen.value?.clientes ?? [])
+    .map((cliente) => {
+      const sales = cliente.sales.filter((venta) => venta.sellerId === mi);
+      return {
+        ...cliente,
+        sales,
+        total: sales.reduce((suma, venta) => suma + venta.total, 0),
+        since: sales.length ? Math.min(...sales.map((venta) => venta.createdAt)) : cliente.since,
+      };
+    })
+    .filter((cliente) => cliente.sales.length > 0);
+});
 const vendedores = computed<Vendedor[]>(() => resumen.value?.vendedores ?? []);
+
+/** El resumen mira lo mismo que la lista: lo que le deben a quien está mirando. */
+const porCobrarMio = computed(() => clientes.value.reduce((suma, c) => suma + c.total, 0));
 
 async function cobrarVenta(sale: Sale, customer: string) {
   porCobrar.value = null;
@@ -66,13 +89,15 @@ async function cobrarTodo(cliente: Cliente) {
       <div class="card px-4 py-3">
         <p class="label mb-1">Por cobrar</p>
         <p class="tabular text-2xl leading-none font-semibold text-cacao-900">
-          {{ money(resumen?.total ?? 0) }}
+          {{ money(porCobrarMio) }}
         </p>
         <p class="mt-1 text-xs text-piel-700">en fiados sin pagar</p>
       </div>
       <div class="card px-4 py-3">
         <p class="label mb-1">Personas</p>
-        <p class="tabular text-2xl leading-none font-semibold text-cacao-900">{{ clientes.length }}</p>
+        <p class="tabular text-2xl leading-none font-semibold text-cacao-900">
+          {{ clientes.length }}
+        </p>
         <p class="mt-1 text-xs text-piel-700">te deben algo</p>
       </div>
     </section>

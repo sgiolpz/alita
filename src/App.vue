@@ -50,7 +50,11 @@ const salir = useMutation(api.auth.signOut);
 
 // undefined mientras se pregunta, null si no hay nadie dentro.
 const usuario = computed(
-  () => sesion.data.value as { name: string; username: string; admin: boolean } | null | undefined,
+  () =>
+    sesion.data.value as
+      | { _id: string; name: string; username: string; admin: boolean }
+      | null
+      | undefined,
 );
 
 watch(usuario, (quien) => {
@@ -62,10 +66,21 @@ watch(usuario, (quien) => {
 });
 
 const debts = useQuery(api.sales.debts, {});
-// Cuánta gente debe: el número vive en la pestaña para no tener que entrar a mirar.
-const deudores = computed(
-  () => (debts.data.value as { clientes: unknown[] } | undefined)?.clientes.length ?? 0,
-);
+
+/*
+ * Cuánta gente le debe a quien está mirando: el número vive en la pestaña para no
+ * tener que entrar a ver. Cuenta lo mismo que la pantalla de Fiados, que también
+ * es de cobros propios.
+ */
+const deudores = computed(() => {
+  const mi = usuario.value?._id;
+  if (!mi) return 0;
+
+  const clientes =
+    (debts.data.value as { clientes: { sales: { sellerId?: string }[] }[] } | undefined)
+      ?.clientes ?? [];
+  return clientes.filter((c) => c.sales.some((venta) => venta.sellerId === mi)).length;
+});
 
 // La pestaña de usuarios solo existe para quien administra.
 const tabs = computed<{ id: Screen; label: string }[]>(() => [
