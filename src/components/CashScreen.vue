@@ -129,7 +129,7 @@ function verMovimientos(caja: Caja) {
         <p class="tabular text-2xl leading-none font-semibold text-cacao-900">
           {{ money(total.balance) }}
         </p>
-        <p class="mt-1 text-xs text-piel-700">plata en mano</p>
+        <p class="mt-1 text-xs text-piel-700">plata en efectivo</p>
       </div>
       <div class="card px-4 py-3">
         <p class="label mb-1">Recaudación</p>
@@ -186,7 +186,7 @@ function verMovimientos(caja: Caja) {
               <p class="tabular font-display text-2xl font-bold text-cacao-900">
                 {{ money(caja.balance) }}
               </p>
-              <p class="text-xs text-piel-700">en la mano</p>
+              <p class="text-xs text-piel-700">en efectivo</p>
             </div>
 
             <div class="flex w-full gap-2 sm:w-auto">
@@ -341,7 +341,7 @@ function verMovimientos(caja: Caja) {
             >
               {{ mov.amount > 0 ? "+" : "" }}{{ money(mov.amount) }}
             </p>
-            <p class="tabular text-xs text-piel-700">quedan {{ money(mov.balanceAfter) }}</p>
+            <p class="tabular text-xs text-piel-700">efectivo {{ money(mov.balanceAfter) }}</p>
           </div>
         </li>
       </ul>

@@ -253,8 +253,34 @@ export const debts = query({
       .map((c) => ({ ...c, sales: c.sales.sort((a, b) => b.createdAt - a.createdAt) }))
       .sort((a, b) => b.total - a.total);
 
+    // Lo mismo visto al revés: a quién le deben. Cada fiado es plata que le entra a
+    // quien vendió cuando lo cobre, y solo esa persona (o quien administra) lo cobra.
+    const users = await ctx.db.query("users").collect();
+    const nombres = new Map(users.map((u) => [u._id as string, u.name]));
+    const porVendedor = new Map<string, { name: string; total: number; ventas: number }>();
+
+    for (const sale of pendientes) {
+      if (!sale.customer) continue;
+      const clave = sale.sellerId ?? "sin-vendedor";
+      const name = sale.sellerId
+        ? (nombres.get(sale.sellerId) ?? "Cuenta eliminada")
+        : "Sin vendedor";
+      const actual = porVendedor.get(clave);
+      if (actual) {
+        actual.total += sale.total;
+        actual.ventas += 1;
+      } else {
+        porVendedor.set(clave, { name, total: sale.total, ventas: 1 });
+      }
+    }
+
+    const vendedores = [...porVendedor.entries()]
+      .map(([userId, v]) => ({ userId, ...v }))
+      .sort((a, b) => b.total - a.total);
+
     return {
       clientes,
+      vendedores,
       total: clientes.reduce((sum, c) => sum + c.total, 0),
       oldest: clientes.length ? Math.min(...clientes.map((c) => c.since)) : null,
     };

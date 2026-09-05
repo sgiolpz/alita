@@ -15,6 +15,9 @@ type Sale = {
 
 type Cliente = { customer: string; total: number; since: number; sales: Sale[] };
 
+/** Cuánto le deben a cada quien: cada fiado es plata que le entra al cobrarlo. */
+type Vendedor = { userId: string; name: string; total: number; ventas: number };
+
 const emit = defineEmits<{ toast: [message: string] }>();
 
 const debts = useQuery(api.sales.debts, {});
@@ -34,9 +37,13 @@ const porCobrar = ref<string | null>(null);
 const porCobrarTodo = ref<string | null>(null);
 
 const resumen = computed(
-  () => debts.data.value as { clientes: Cliente[]; total: number; oldest: number | null } | undefined,
+  () =>
+    debts.data.value as
+      | { clientes: Cliente[]; vendedores: Vendedor[]; total: number; oldest: number | null }
+      | undefined,
 );
 const clientes = computed<Cliente[]>(() => resumen.value?.clientes ?? []);
+const vendedores = computed<Vendedor[]>(() => resumen.value?.vendedores ?? []);
 
 async function cobrarVenta(sale: Sale, customer: string) {
   porCobrar.value = null;
@@ -70,65 +77,92 @@ async function cobrarTodo(cliente: Cliente) {
       </div>
     </section>
 
+    <!-- La otra cara de lo mismo: a quién le va a entrar esa plata al cobrarla. -->
+    <section v-if="vendedores.length">
+      <h2 class="font-display mb-3 text-2xl font-bold text-cacao-900">A quién le deben</h2>
+
+      <ul class="card divide-y divide-arena-100 overflow-hidden">
+        <li
+          v-for="vendedor in vendedores"
+          :key="vendedor.userId"
+          class="flex items-center gap-3 px-4 py-2.5"
+        >
+          <span class="min-w-0 flex-1 truncate font-medium text-cacao-900">
+            {{ vendedor.name }}
+          </span>
+          <span class="shrink-0 text-xs text-piel-700">
+            {{ vendedor.ventas }} {{ vendedor.ventas === 1 ? "fiado" : "fiados" }}
+          </span>
+          <span class="tabular w-24 shrink-0 text-right font-semibold text-tostado-600">
+            {{ money(vendedor.total) }}
+          </span>
+        </li>
+      </ul>
+    </section>
+
     <section>
       <h2 class="font-display mb-3 text-2xl font-bold text-cacao-900">Quién debe</h2>
 
       <ul v-if="clientes.length" class="space-y-3">
         <li v-for="cliente in clientes" :key="cliente.customer" class="card overflow-hidden">
-          <div class="flex flex-wrap items-center gap-x-4 gap-y-3 p-4">
-            <div class="min-w-0 flex-1">
-              <!-- Un 15% menos que text-lg: los nombres en mayúsculas piden menos cuerpo. -->
-              <h3 class="font-display text-[0.956rem] leading-tight font-bold text-cacao-900">
+          <!--
+            Misma pauta que una venta del historial: dos líneas en el teléfono, una
+            sola desde sm (sm:contents), con el nombre en 14, la seña en 12 y el
+            monto en 16 semibold. Las acciones van como enlace, no como botón.
+          -->
+          <div class="flex flex-col gap-0.5 px-4 py-3 sm:flex-row sm:items-baseline sm:gap-4">
+            <div class="flex items-baseline gap-2 sm:contents">
+              <p class="min-w-0 flex-1 truncate text-sm text-cacao-900 sm:order-1">
                 {{ cliente.customer }}
-              </h3>
-              <p class="text-sm text-piel-700">
+              </p>
+
+              <span class="flex shrink-0 items-baseline gap-1 sm:order-4">
+                <template v-if="porCobrarTodo === cliente.customer">
+                  <span class="text-xs text-piel-700">
+                    ¿Cobrar <span class="tabular">{{ money(cliente.total) }}</span>?
+                  </span>
+                  <button
+                    class="btn-link font-semibold text-brote"
+                    type="button"
+                    :disabled="setPaid.pending.value"
+                    @click="cobrarTodo(cliente)"
+                  >
+                    Sí
+                  </button>
+                  <button class="btn-link" type="button" @click="porCobrarTodo = null">No</button>
+                </template>
+
+                <template v-else>
+                  <button
+                    class="btn-link"
+                    type="button"
+                    @click="abierto = abierto === cliente.customer ? null : cliente.customer"
+                  >
+                    {{ abierto === cliente.customer ? "Ocultar" : "Ver detalle" }}
+                  </button>
+                  <button
+                    v-if="cliente.sales.every(puedoCobrar)"
+                    class="btn-link text-tostado-600 hover:text-brote"
+                    type="button"
+                    @click="porCobrarTodo = cliente.customer"
+                  >
+                    Cobrar todo
+                  </button>
+                </template>
+              </span>
+            </div>
+
+            <div class="flex items-baseline gap-3 sm:contents">
+              <p class="min-w-0 flex-1 truncate text-xs text-piel-700 sm:order-2">
                 {{ cliente.sales.length }}
                 {{ cliente.sales.length === 1 ? "fiado" : "fiados" }} ·
                 <span class="first-letter:uppercase">{{ daysAgo(cliente.since) }}</span>
               </p>
-            </div>
-
-            <p class="tabular font-display text-2xl font-bold text-cacao-900">
-              {{ money(cliente.total) }}
-            </p>
-
-            <div
-              v-if="porCobrarTodo === cliente.customer"
-              class="flex w-full flex-wrap items-center gap-2 sm:w-auto"
-            >
-              <span class="text-sm text-piel-800">
-                ¿Cobrar <span class="tabular font-semibold">{{ money(cliente.total) }}</span> a
-                {{ cliente.customer }}?
+              <span
+                class="tabular shrink-0 font-semibold text-piel-800 sm:order-3 sm:w-24 sm:text-right"
+              >
+                {{ money(cliente.total) }}
               </span>
-              <button
-                class="btn-primary text-sm"
-                type="button"
-                :disabled="setPaid.pending.value"
-                @click="cobrarTodo(cliente)"
-              >
-                Sí, cobrar
-              </button>
-              <button class="btn-ghost text-sm" type="button" @click="porCobrarTodo = null">
-                Mejor no
-              </button>
-            </div>
-
-            <div v-else class="flex w-full gap-2 sm:w-auto">
-              <button
-                class="btn-ghost text-sm"
-                type="button"
-                @click="abierto = abierto === cliente.customer ? null : cliente.customer"
-              >
-                {{ abierto === cliente.customer ? "Ocultar detalle" : "Ver detalle" }}
-              </button>
-              <button
-                v-if="cliente.sales.every(puedoCobrar)"
-                class="btn-primary text-sm"
-                type="button"
-                @click="porCobrarTodo = cliente.customer"
-              >
-                Cobrar todo
-              </button>
             </div>
           </div>
 
