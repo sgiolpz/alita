@@ -83,8 +83,9 @@ function miStock(productId: string) {
 }
 
 /*
- * Primero lo que uno lleva encima, de más a menos: es lo que se está vendiendo y lo
- * que se viene a mirar. Lo que no se lleva queda después, en orden alfabético.
+ * Cada vista se ordena como se usa. En la simple, primero lo que uno lleva encima,
+ * de más a menos: es lo que se está vendiendo y lo que se viene a mirar. En el
+ * detalle, que es donde se administra la bodega, alfabético para encontrar rápido.
  */
 const visible = computed(() => {
   const term = search.value.trim().toLowerCase();
@@ -92,10 +93,10 @@ const visible = computed(() => {
     ? active.value.filter((p) => p.name.toLowerCase().includes(term))
     : [...active.value];
 
-  return encontrados.sort(
-    (a, b) =>
-      miStock(b._id) - miStock(a._id) || a.name.localeCompare(b.name, "es"),
-  );
+  const porNombre = (a: Product, b: Product) => a.name.localeCompare(b.name, "es");
+  if (vista.value === "tarjetas") return encontrados.sort(porNombre);
+
+  return encontrados.sort((a, b) => miStock(b._id) - miStock(a._id) || porNombre(a, b));
 });
 
 const repartido = computed(() => holders.value.reduce((n, h) => n + h.stock, 0));

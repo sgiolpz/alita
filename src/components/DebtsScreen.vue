@@ -106,14 +106,28 @@ async function cobrarTodo(cliente: Cliente) {
       <ul v-if="clientes.length" class="space-y-3">
         <li v-for="cliente in clientes" :key="cliente.customer" class="card overflow-hidden">
           <!--
-            Misma pauta que una venta del historial: dos líneas en el teléfono, una
-            sola desde sm (sm:contents), con el nombre en 14, la seña en 12 y el
-            monto en 16 semibold. Las acciones van como enlace, no como botón.
+            Misma pauta que una venta del historial —tarjeta de 12 por 16, nombre en
+            14, seña en 12, monto en 16 semibold, acciones como enlace— y una fila
+            sola desde sm. En el teléfono el nombre encabeza con el monto al lado, sin
+            los enlaces disputándole el ancho: es lo que se viene a mirar.
           -->
           <div class="flex flex-col gap-0.5 px-4 py-3 sm:flex-row sm:items-baseline sm:gap-4">
-            <div class="flex items-baseline gap-2 sm:contents">
-              <p class="min-w-0 flex-1 truncate text-sm text-cacao-900 sm:order-1">
+            <div class="flex items-baseline gap-3 sm:contents">
+              <p class="min-w-0 flex-1 truncate text-sm font-medium text-cacao-900 sm:order-1">
                 {{ cliente.customer }}
+              </p>
+              <span
+                class="tabular shrink-0 font-semibold text-piel-800 sm:order-3 sm:w-24 sm:text-right"
+              >
+                {{ money(cliente.total) }}
+              </span>
+            </div>
+
+            <div class="flex items-baseline gap-3 sm:contents">
+              <p class="min-w-0 flex-1 truncate text-xs text-piel-700 sm:order-2">
+                {{ cliente.sales.length }}
+                {{ cliente.sales.length === 1 ? "fiado" : "fiados" }} ·
+                <span class="first-letter:uppercase">{{ daysAgo(cliente.since) }}</span>
               </p>
 
               <span class="flex shrink-0 items-baseline gap-1 sm:order-4">
@@ -149,19 +163,6 @@ async function cobrarTodo(cliente: Cliente) {
                     Cobrar todo
                   </button>
                 </template>
-              </span>
-            </div>
-
-            <div class="flex items-baseline gap-3 sm:contents">
-              <p class="min-w-0 flex-1 truncate text-xs text-piel-700 sm:order-2">
-                {{ cliente.sales.length }}
-                {{ cliente.sales.length === 1 ? "fiado" : "fiados" }} ·
-                <span class="first-letter:uppercase">{{ daysAgo(cliente.since) }}</span>
-              </p>
-              <span
-                class="tabular shrink-0 font-semibold text-piel-800 sm:order-3 sm:w-24 sm:text-right"
-              >
-                {{ money(cliente.total) }}
               </span>
             </div>
           </div>
