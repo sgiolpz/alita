@@ -103,7 +103,20 @@ const repartido = computed(() => holders.value.reduce((n, h) => n + h.stock, 0))
 
 const scale = computed(() => Math.max(1, ...active.value.map((p) => p.stock)));
 const portions = computed(() => active.value.reduce((n, p) => n + p.stock, 0));
-const value = computed(() => active.value.reduce((n, p) => n + p.stock * p.price, 0));
+/*
+ * Lo que vale el maní del catálogo, esté donde esté: el de la bodega más el que
+ * anda en manos de la gente. Solo cuenta lo activo, así que lo que alguien lleve
+ * encima de un producto archivado queda fuera, igual que en las otras tarjetas.
+ */
+const precios = computed(() => new Map(active.value.map((p) => [p._id, p.price])));
+
+const valorEnBodega = computed(() => active.value.reduce((n, p) => n + p.stock * p.price, 0));
+
+const valorRepartido = computed(() =>
+  holders.value.reduce((n, h) => n + h.stock * (precios.value.get(h.productId) ?? 0), 0),
+);
+
+const value = computed(() => valorEnBodega.value + valorRepartido.value);
 const toRestock = computed(() => active.value.filter((p) => p.stock <= p.minStock));
 
 /*
@@ -134,14 +147,14 @@ async function restore(product: Product) {
 
 <template>
   <div class="space-y-6">
-    <!-- En el teléfono el resumen estorba: lo que se busca ahí es la lista. -->
-    <section class="stats hidden md:grid">
+    <!-- En el teléfono solo caben dos: las que se miran de verdad, lo que queda y lo que vale. -->
+    <section class="stats">
       <div v-for="stat in [
-          { label: 'Productos', value: String(active.length), hint: 'en catálogo' },
-          { label: 'En bodega', value: String(portions), hint: 'sin repartir' },
-          { label: 'Repartido', value: String(repartido), hint: 'en manos de la gente' },
-          { label: 'Valor', value: money(value), hint: 'a precio de venta' },
-        ]" :key="stat.label" class="card px-4 py-3">
+          { label: 'Productos', value: String(active.length), hint: 'en catálogo', movil: false },
+          { label: 'En bodega', value: String(portions), hint: 'sin repartir', movil: true },
+          { label: 'Repartido', value: String(repartido), hint: 'en manos de la gente', movil: false },
+          { label: 'Valor', value: money(value), hint: 'bodega y repartido', movil: true },
+        ]" :key="stat.label" class="card px-4 py-3" :class="stat.movil ? '' : 'hidden md:block'">
         <p class="label mb-1">{{ stat.label }}</p>
         <p class="tabular text-2xl leading-none font-semibold text-cacao-900">{{ stat.value }}</p>
         <p class="mt-1 text-xs text-piel-700">{{ stat.hint }}</p>
