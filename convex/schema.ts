@@ -125,6 +125,19 @@ export default defineSchema({
     .index("by_key", ["key"])
     .index("by_lastSaleAt", ["lastSaleAt"]),
 
+  // El peso de cada persona, un registro por día. El día se guarda escrito
+  // (AAAA-MM-DD) para que dos pesajes del mismo día no puedan convivir, y aparte
+  // queda la hora exacta en que se anotó.
+  weights: defineTable({
+    userId: v.id("users"),
+    kg: v.number(),
+    day: v.string(),
+    createdAt: v.number(),
+    updatedAt: v.optional(v.number()), // cuándo se corrigió, si se corrigió
+  })
+    .index("by_user_day", ["userId", "day"])
+    .index("by_day", ["day"]),
+
   sales: defineTable({
     items: v.array(
       v.object({

@@ -6,6 +6,7 @@ Registro de ventas e inventario para un negocio que vende por porciones.
 - **Calculadora** — con lo que costó la mercadería y el precio al que quieres vender, dice **cuánto poner en cada bolsa** para terminar con el doble de lo pagado, cuántas salen y cuántas hay que vender para recuperar lo invertido. El tamaño se puede escribir a mano para tantear otras bolsas, y vuelve al calculado en cuanto cambia algún dato de la compra. No toca la base: es solo aritmética.
 - **Fiados** — anotar un cliente en la venta significa que se la lleva y paga después. Esta pantalla junta lo pendiente por persona, con cuánto debe, desde cuándo y el detalle de lo que se llevó, y permite cobrar una venta o todas de una vez.
 - **Inventario** — la bodega: crea el producto (nombre, porción en gramos o unidades, precio), súmale porciones cuando llega una tanda, ajusta el conteo cuando algo no cuadra, y **entrega** porciones a quien va a venderlas o recibe de vuelta lo que sobró.
+- **Pesa** — cada quien anota su peso en kilos, una vez al día. Solo se toca el propio, y si el número quedó mal se corrige el mismo día. Abajo el historial va por día —una tarjeta por fecha, del más reciente al más antiguo— con lo que pesó cada quien y cuánto subió o bajó respecto de su vez anterior.
 
 Precios en pesos chilenos, sin decimales.
 
@@ -33,7 +34,7 @@ npm run dev      # en otra terminal
 
 ```
 convex/
-  schema.ts     tablas products, stockMoves y sales
+  schema.ts     tablas products, stockMoves, sales y weights
   products.ts   crear, editar, sumar stock, ajustar conteo, archivar
   auth.ts       entrar, salir, sesiones y los guardias requireUser/requireAdmin
   users.ts      crear cuentas, cambiar contraseñas, nombrar administradores
@@ -41,12 +42,13 @@ convex/
   sales.ts      registrar venta (descuenta lo que lleva), historial por día, cobrar
                 fiados, deudas por persona, anular
   customers.ts  nombres a los que ya has fiado, para autocompletar
+  weights.ts    el peso de cada quien: uno por día, propio, con su historial
 src/
   lib/convex.ts composables useQuery / useMutation sobre ConvexClient
   lib/format.ts moneda CLP, horas, rango del día, etiquetas de porción
   components/   LoginScreen, SalesScreen, InventoryScreen, DebtsScreen,
-                CalculatorScreen, AdminScreen, DeliveryPanel, CustomerField,
-                ProductForm, ProductRow, ProductMoves, StockGauge
+                CalculatorScreen, WeightScreen, AdminScreen, DeliveryPanel,
+                CustomerField, ProductForm, ProductRow, ProductMoves, StockGauge
 ```
 
 ## Cómo se cuenta el stock

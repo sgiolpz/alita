@@ -57,6 +57,29 @@ export function porcionDeMezcla(components: Medida[]): Medida {
   return { portionType: "unidad", portionSize: 1 };
 }
 
+/**
+ * La fecha (AAAA-MM-DD) en la que cayó ese instante para quien está mirando. El
+ * desfase lo manda el navegador: el servidor vive en UTC y ahí el día corta a otra
+ * hora que en Chile.
+ */
+export function diaLocal(ms: number, tzOffsetMinutes: number) {
+  return new Date(ms - tzOffsetMinutes * 60_000).toISOString().slice(0, 10);
+}
+
+/** Un peso escrito como se lee: 72,4 kg — y sin el ,0 cuando cae redondo. */
+export function kilos(kg: number) {
+  return `${numeroConDecimal(kg)} kg`;
+}
+
+/** Lo que subió o bajó, con su signo: +0,4 kg, −1,2 kg. */
+export function variacion(kg: number) {
+  return `${kg > 0 ? "+" : "−"}${kilos(Math.abs(kg))}`;
+}
+
+function numeroConDecimal(n: number) {
+  return (Math.round(n * 10) / 10).toFixed(1).replace(/\.0$/, "").replace(".", ",");
+}
+
 /** Pesos escritos como se leen en Chile: $12.500. */
 export function pesos(monto: number) {
   return `$${Math.round(monto)

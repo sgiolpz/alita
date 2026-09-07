@@ -3,7 +3,7 @@ import type { Doc } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx } from "./_generated/server";
 import { requireUser } from "./auth";
 import { anotar, detalleVenta, porcionesDe } from "./cash";
-import { claveDeCliente, nombreDeCliente, portionLabel } from "./formato";
+import { claveDeCliente, diaLocal, nombreDeCliente, portionLabel } from "./formato";
 import { buscarCarga, sumarCarga } from "./holdings";
 
 export const create = mutation({
@@ -143,11 +143,6 @@ export const recentDays = query({
     return { jornadas, hayMas };
   },
 });
-
-/** La fecha (AAAA-MM-DD) en la que cayó ese instante para quien está mirando. */
-function diaLocal(ms: number, tzOffsetMinutes: number) {
-  return new Date(ms - tzOffsetMinutes * 60_000).toISOString().slice(0, 10);
-}
 
 /**
  * Una venta la maneja quien la hizo. Cobrarla o anularla mueve su stock y su caja, así

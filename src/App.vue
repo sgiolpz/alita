@@ -8,11 +8,19 @@ import CashScreen from "./components/CashScreen.vue";
 import InventoryScreen from "./components/InventoryScreen.vue";
 import LoginScreen from "./components/LoginScreen.vue";
 import SalesScreen from "./components/SalesScreen.vue";
+import WeightScreen from "./components/WeightScreen.vue";
 import { convexReady, useMutation, useQuery } from "./lib/convex";
 import { longDate } from "./lib/format";
 import { setToken } from "./lib/session";
 
-type Screen = "ventas" | "inventario" | "fiados" | "recaudacion" | "calculadora" | "usuarios";
+type Screen =
+  | "ventas"
+  | "inventario"
+  | "fiados"
+  | "recaudacion"
+  | "calculadora"
+  | "pesa"
+  | "usuarios";
 
 const pantallas: Screen[] = [
   "ventas",
@@ -20,6 +28,7 @@ const pantallas: Screen[] = [
   "fiados",
   "recaudacion",
   "calculadora",
+  "pesa",
   "usuarios",
 ];
 
@@ -89,6 +98,7 @@ const tabs = computed<{ id: Screen; label: string }[]>(() => [
   { id: "fiados", label: "Fiados" },
   { id: "recaudacion", label: "Recaudación" },
   { id: "calculadora", label: "Calculadora" },
+  { id: "pesa", label: "Pesa" },
   ...(usuario.value?.admin ? [{ id: "usuarios" as const, label: "Usuarios" }] : []),
 ]);
 
@@ -244,6 +254,7 @@ function showToast(message: string) {
       <DebtsScreen v-else-if="screen === 'fiados'" @toast="showToast" />
       <CashScreen v-else-if="screen === 'recaudacion'" @toast="showToast" />
       <CalculatorScreen v-else-if="screen === 'calculadora'" />
+      <WeightScreen v-else-if="screen === 'pesa'" @toast="showToast" />
       <AdminScreen v-else @toast="showToast" />
     </main>
   </div>
