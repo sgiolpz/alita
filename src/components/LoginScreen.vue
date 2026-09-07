@@ -83,7 +83,7 @@ async function entrar() {
         {{ signIn.pending.value ? "Entrando…" : "Entrar" }}
       </button>
 
-      <p class="mt-5 text-center text-xs text-piel-700">Registrar ventas y ver el inventario.</p>
+      <p class="mt-5 text-center text-xs text-piel-700">Asistente de Ivanna y Sergio.</p>
     </form>
   </div>
 </template>
