@@ -66,18 +66,23 @@ export function diaLocal(ms: number, tzOffsetMinutes: number) {
   return new Date(ms - tzOffsetMinutes * 60_000).toISOString().slice(0, 10);
 }
 
-/** Un peso escrito como se lee: 72,4 kg — y sin el ,0 cuando cae redondo. */
+/** Un peso escrito como se lee: 72,45 kg — siempre con sus dos decimales. */
 export function kilos(kg: number) {
-  return `${numeroConDecimal(kg)} kg`;
+  return `${numeroDeKilos(kg)} kg`;
 }
 
-/** Lo que subió o bajó, con su signo: +0,4 kg, −1,2 kg. */
+/** El número solo, sin la unidad: para cuando la pantalla la escribe aparte. */
+export function numeroDeKilos(kg: number) {
+  return numeroConDecimal(kg);
+}
+
+/** Lo que subió o bajó, con su signo: +0,40 kg, −1,20 kg. */
 export function variacion(kg: number) {
   return `${kg > 0 ? "+" : "−"}${kilos(Math.abs(kg))}`;
 }
 
 function numeroConDecimal(n: number) {
-  return (Math.round(n * 10) / 10).toFixed(1).replace(/\.0$/, "").replace(".", ",");
+  return (Math.round(n * 100) / 100).toFixed(2).replace(".", ",");
 }
 
 /** Pesos escritos como se leen en Chile: $12.500. */

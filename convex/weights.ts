@@ -19,7 +19,7 @@ const PAGINA = 14;
  */
 function enKilos(kg: number) {
   if (!Number.isFinite(kg)) {
-    throw new ConvexError("Escribe tu peso en kilos, por ejemplo 72,4.");
+    throw new ConvexError("Escribe tu peso en kilos, por ejemplo 72,45.");
   }
 
   const peso = redondear(kg);
@@ -29,9 +29,9 @@ function enKilos(kg: number) {
   return peso;
 }
 
-/** Un decimal basta: es lo que muestra una pesa de baño. */
+/** Dos decimales: hasta ahí llega una pesa de baño. */
 function redondear(kg: number) {
-  return Math.round(kg * 10) / 10;
+  return Math.round(kg * 100) / 100;
 }
 
 /**

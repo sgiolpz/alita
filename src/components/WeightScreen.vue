@@ -2,7 +2,7 @@
 import { computed, ref } from "vue";
 import { api } from "../../convex/_generated/api";
 import { useMutation, useQuery } from "../lib/convex";
-import { dayLabel, kilos, shortDayLabel, time, variacion } from "../lib/format";
+import { dayLabel, kilos, numeroDeKilos, shortDayLabel, time, variacion } from "../lib/format";
 
 type Persona = {
   userId: string;
@@ -123,7 +123,7 @@ async function guardar() {
   const kg = Number(peso.value.trim().replace(",", "."));
 
   if (!peso.value.trim() || !Number.isFinite(kg)) {
-    aviso.value = "Escribe tu peso en kilos, por ejemplo 72,4.";
+    aviso.value = "Escribe tu peso en kilos, por ejemplo 72,45.";
     return;
   }
   aviso.value = null;
@@ -155,15 +155,18 @@ async function guardar() {
           <span v-if="persona.yo" class="shrink-0 text-[0.7rem] text-piel-700">tú</span>
         </div>
 
-        <p class="tabular mt-1.5 text-2xl leading-none font-semibold text-cacao-900">
-          {{ persona.ultimo ? kilos(persona.ultimo.kg) : "—" }}
+        <!-- El número manda y la unidad acompaña: con dos decimales, "105,25 kg" entero
+             en 24 px no cabe en media pantalla de teléfono. -->
+        <p class="mt-1.5 flex items-baseline gap-1 leading-none">
+          <span class="tabular text-2xl font-semibold text-cacao-900">
+            {{ persona.ultimo ? numeroDeKilos(persona.ultimo.kg) : "—" }}
+          </span>
+          <span v-if="persona.ultimo" class="text-xs font-medium text-piel-700">kg</span>
         </p>
 
         <p class="mt-1 truncate text-xs text-piel-700">
           <template v-if="persona.ultimo">
-            <span class="tabular font-semibold text-piel-800">
-              {{ persona.cambio === null ? "primer pesaje" : cambio(persona.cambio) }}
-            </span>
+            <span class="tabular font-semibold text-piel-800">{{ cambio(persona.cambio) }}</span>
             · {{ shortDayLabel(persona.ultimo.day).toLocaleLowerCase("es") }}
           </template>
           <template v-else>todavía no se pesa</template>
@@ -205,7 +208,7 @@ async function guardar() {
               type="text"
               inputmode="decimal"
               autocomplete="off"
-              placeholder="72,4"
+              placeholder="72,45"
               @keydown.enter="guardar"
             />
             <span
