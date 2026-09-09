@@ -214,7 +214,7 @@ async function borrar(categoria: Categoria) {
             id="categoria-nueva"
             v-model="nueva"
             class="field"
-            placeholder="Mascotas"
+            placeholder="Alita"
             autocomplete="off"
             autocapitalize="sentences"
             required
