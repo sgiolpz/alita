@@ -1,12 +1,14 @@
 # alita
 
-Registro de ventas e inventario para un negocio que vende por porciones.
+La asistente de Ivanna y Sergio para lo de todos los días: el negocio que vende maní por porciones
+y también lo de la casa.
 
 - **Ventas** — cada quien vende lo que le entregaron, no la bodega entera: arma la venta tocando productos, ajusta cantidades y al registrarla el inventario se descuenta solo. Abajo queda el historial de los dos últimos días que tuvieron ventas, cada uno con su total, sus porciones y cuánto quedó fiado.
 - **Calculadora** — con lo que costó la mercadería y el precio al que quieres vender, dice **cuánto poner en cada bolsa** para terminar con el doble de lo pagado, cuántas salen y cuántas hay que vender para recuperar lo invertido. El tamaño se puede escribir a mano para tantear otras bolsas, y vuelve al calculado en cuanto cambia algún dato de la compra. No toca la base: es solo aritmética.
 - **Fiados** — anotar un cliente en la venta significa que se la lleva y paga después. Esta pantalla junta lo pendiente por persona, con cuánto debe, desde cuándo y el detalle de lo que se llevó, y permite cobrar una venta o todas de una vez.
 - **Inventario** — la bodega: crea el producto (nombre, porción en gramos o unidades, precio), súmale porciones cuando llega una tanda, ajusta el conteo cuando algo no cuadra, y **entrega** porciones a quien va a venderlas o recibe de vuelta lo que sobró.
 - **Pesa** — cada quien anota su peso en kilos, una vez al día. Solo se toca el propio, y si el número quedó mal se corrige el mismo día. Abajo el historial va por día —una tarjeta por fecha, del más reciente al más antiguo— con lo que pesó cada quien y cuánto subió o bajó respecto de su vez anterior.
+- **Finanzas** — los gastos de la casa. Se anota en qué se gastó, cuánto, en qué categoría y en cuántas cuotas; la fecha y la hora las pone la app. Todo se organiza por **período del 25 al 25** —el de febrero va del 25 de enero al 25 de febrero—, así que cada cuota cae sola en el período que le toca. Aparte se administran los **gastos fijos** —el agua, la luz, el dividendo: el nombre se escribe a mano—, con quién los paga y hasta qué mes van, o indefinidos. Los hay de dos clases: los de monto parejo, que valen lo mismo en todos los períodos, y los que **cambian cada mes**, que aparecen en cada período esperando su monto y se anotan cuando llega la cuenta. Cualquiera se puede editar, terminar en un mes o borrar. Las **categorías** de un gasto también se administran desde acá: se crean, se renombran, se archivan cuando dejan de usarse y se borran si no las usa ningún gasto. Cada persona tiene **su color** —el mismo que en Pesa—, así que de un vistazo se ve qué paga Ivanna y qué paga Sergio; las píldoras de color son nombres, y las de contorno son datos del gasto. En un gasto suelto o en cuotas el dueño es quien lo anotó, porque lo anota quien lo pagó; en una cuenta fija, quien se eligió para pagarla. Arriba, el resumen del período dice **cuánto puso cada uno**, cuánto hay que pasarle al otro para quedar iguales —el mes se reparte a medias— y el total gastado.
 
 Precios en pesos chilenos, sin decimales.
 
@@ -34,7 +36,7 @@ npm run dev      # en otra terminal
 
 ```
 convex/
-  schema.ts     tablas products, stockMoves, sales y weights
+  schema.ts     tablas products, stockMoves, sales, weights y gastos
   products.ts   crear, editar, sumar stock, ajustar conteo, archivar
   auth.ts       entrar, salir, sesiones y los guardias requireUser/requireAdmin
   users.ts      crear cuentas, cambiar contraseñas, nombrar administradores
@@ -43,12 +45,16 @@ convex/
                 fiados, deudas por persona, anular
   customers.ts  nombres a los que ya has fiado, para autocompletar
   weights.ts    el peso de cada quien: uno por día, propio, con su historial
+  expenses.ts   gastos del hogar por período del 25 al 25, cuotas, gastos fijos
+                y las categorías que se administran desde la app
 src/
   lib/convex.ts composables useQuery / useMutation sobre ConvexClient
-  lib/format.ts moneda CLP, horas, rango del día, etiquetas de porción
+  lib/format.ts moneda CLP, horas, rango del día, etiquetas de porción y de período
+  lib/personas.ts el color de cada persona, igual en todas las pantallas
   components/   LoginScreen, SalesScreen, InventoryScreen, DebtsScreen,
-                CalculatorScreen, WeightScreen, AdminScreen, DeliveryPanel,
-                CustomerField, ProductForm, ProductRow, ProductMoves, StockGauge
+                CalculatorScreen, WeightScreen, FinanceScreen, AdminScreen,
+                DeliveryPanel, CustomerField, ExpenseForm, FixedExpenseForm,
+                CategoryManager, ProductForm, ProductRow, ProductMoves, StockGauge
 ```
 
 ## Cómo se cuenta el stock
@@ -152,7 +158,11 @@ Funciones internas, se corren desde la CLI y no están expuestas en internet:
 ```bash
 npx convex run cash:recalcular          # rehace las cajas desde las ventas
 npx convex run users:limpiarHuerfanos   # barre cajas y cargas de cuentas borradas
+npx convex run expenses:sembrarCategorias   # crea las categorías de gasto iniciales
 ```
+
+`sembrarCategorias` solo hace algo si todavía no hay ninguna: se corre una vez por deployment,
+porque sin categorías no se puede anotar un gasto. Después se administran desde Finanzas.
 
 `limpiarHuerfanos` no toca una caja con plata ni una carga con stock: las informa para que alguien
 decida, porque esas dos cosas existen fuera de la aplicación y borrarlas solo las escondería.

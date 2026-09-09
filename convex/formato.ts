@@ -13,6 +13,16 @@ export function nombreDeCliente(nombre: string) {
   return nombre.trim().replace(/\s+/g, " ").toLocaleUpperCase("es");
 }
 
+/**
+ * Un texto escrito por alguien, listo para guardar: sin espacios de más y con la
+ * primera letra en mayúscula. El resto queda tal como se escribió, porque "PC" o
+ * "TAG" van así a propósito.
+ */
+export function conMayusculaInicial(texto: string) {
+  const limpio = texto.trim().replace(/\s+/g, " ");
+  return limpio ? limpio[0].toLocaleUpperCase("es") + limpio.slice(1) : "";
+}
+
 /** La forma con la que se busca y se agrupa: la misma, en minúsculas. */
 export function claveDeCliente(nombre: string) {
   return nombreDeCliente(nombre).toLocaleLowerCase("es");
@@ -64,6 +74,43 @@ export function porcionDeMezcla(components: Medida[]): Medida {
  */
 export function diaLocal(ms: number, tzOffsetMinutes: number) {
   return new Date(ms - tzOffsetMinutes * 60_000).toISOString().slice(0, 10);
+}
+
+/*
+ * El período financiero del hogar no es el mes del calendario: va del 25 al 25, y se
+ * llama como el mes en que termina. El período "febrero" corre del 25 de enero al 25
+ * de febrero, así que el 25 ya cuenta para el mes siguiente y el 24 todavía no.
+ * Se escribe AAAA-MM, que ordena solo como texto.
+ */
+
+/** A qué período cae ese instante, en la hora de quien lo anota. */
+export function periodoDe(ms: number, tzOffsetMinutes: number) {
+  const [year, month, day] = diaLocal(ms, tzOffsetMinutes).split("-").map(Number);
+  return periodoDesde(year * 12 + (month - 1) + (day >= 25 ? 1 : 0));
+}
+
+/** El período como número corrido de meses, para sumarle cuotas y compararlo. */
+export function indiceDePeriodo(periodo: string) {
+  const [year, month] = periodo.split("-").map(Number);
+  return year * 12 + (month - 1);
+}
+
+export function periodoDesde(indice: number) {
+  return `${Math.floor(indice / 12)}-${String((indice % 12) + 1).padStart(2, "0")}`;
+}
+
+/** Un período bien escrito, para no confiar en lo que llegue del navegador. */
+export function esPeriodo(periodo: string) {
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test(periodo);
+}
+
+/**
+ * Lo que toca pagar en una cuota. El resto de la división se le carga a la primera,
+ * así las cuotas suman exactamente el total y no se pierde ni un peso.
+ */
+export function montoDeCuota(total: number, cuotas: number, cuota: number) {
+  const base = Math.floor(total / cuotas);
+  return cuota === 1 ? base + (total - base * cuotas) : base;
 }
 
 /** Un peso escrito como se lee: 72,45 kg — siempre con sus dos decimales. */

@@ -4,6 +4,7 @@ import { api } from "../convex/_generated/api";
 import AdminScreen from "./components/AdminScreen.vue";
 import CalculatorScreen from "./components/CalculatorScreen.vue";
 import DebtsScreen from "./components/DebtsScreen.vue";
+import FinanceScreen from "./components/FinanceScreen.vue";
 import CashScreen from "./components/CashScreen.vue";
 import InventoryScreen from "./components/InventoryScreen.vue";
 import LoginScreen from "./components/LoginScreen.vue";
@@ -20,6 +21,7 @@ type Screen =
   | "recaudacion"
   | "calculadora"
   | "pesa"
+  | "finanzas"
   | "usuarios";
 
 const pantallas: Screen[] = [
@@ -29,6 +31,7 @@ const pantallas: Screen[] = [
   "recaudacion",
   "calculadora",
   "pesa",
+  "finanzas",
   "usuarios",
 ];
 
@@ -99,6 +102,7 @@ const tabs = computed<{ id: Screen; label: string }[]>(() => [
   { id: "recaudacion", label: "Recaudación" },
   { id: "calculadora", label: "Calculadora" },
   { id: "pesa", label: "Pesa" },
+  { id: "finanzas", label: "Finanzas" },
   ...(usuario.value?.admin ? [{ id: "usuarios" as const, label: "Usuarios" }] : []),
 ]);
 
@@ -151,7 +155,7 @@ function showToast(message: string) {
   <div v-else class="min-h-svh">
     <!-- safe-top: instalada en el iPhone, la cabecera se mete bajo la barra de estado. -->
     <header class="safe-top relative bg-cacao-900 text-arena-100">
-      <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-4 px-4 py-4 sm:px-6">
+      <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-4 px-4 py-4 sm:px-6 lg:gap-x-4">
         <!-- El nombre es también la vuelta a casa: Ventas es donde se trabaja. -->
         <button
           type="button"
@@ -210,7 +214,7 @@ function showToast(message: string) {
               v-for="tab in tabs"
               :key="tab.id"
               type="button"
-              class="flex items-center rounded-lg px-3 py-2.5 text-left text-sm font-semibold transition lg:block lg:flex-none lg:px-4 lg:py-2 lg:text-center"
+              class="flex items-center rounded-lg px-3 py-2.5 text-left text-sm font-semibold transition lg:block lg:flex-none lg:px-3 lg:py-2 lg:text-center"
               :class="
                 screen === tab.id
                   ? 'bg-arena-300 text-cacao-900'
@@ -260,6 +264,7 @@ function showToast(message: string) {
       <CashScreen v-else-if="screen === 'recaudacion'" @toast="showToast" />
       <CalculatorScreen v-else-if="screen === 'calculadora'" />
       <WeightScreen v-else-if="screen === 'pesa'" @toast="showToast" />
+      <FinanceScreen v-else-if="screen === 'finanzas'" @toast="showToast" />
       <AdminScreen v-else @toast="showToast" />
     </main>
   </div>

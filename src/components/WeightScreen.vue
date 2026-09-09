@@ -3,6 +3,7 @@ import { computed, ref } from "vue";
 import { api } from "../../convex/_generated/api";
 import { useMutation, useQuery } from "../lib/convex";
 import { dayLabel, kilos, numeroDeKilos, shortDayLabel, time, variacion } from "../lib/format";
+import { TONO_NEUTRO, tonosDe } from "../lib/personas";
 
 type Persona = {
   userId: string;
@@ -63,17 +64,9 @@ const pidiendoPeso = computed(() => !hoy.value || corrigiendo.value);
 const enviando = computed(() => registrar.pending.value || corregir.pending.value);
 const error = computed(() => aviso.value ?? registrar.error.value ?? corregir.error.value);
 
-/** Un color por persona, estable: el servidor las manda siempre en el mismo orden. */
-const TONOS = [
-  { punto: "bg-tostado-500", linea: "text-tostado-500" },
-  { punto: "bg-brote", linea: "text-brote" },
-  { punto: "bg-piel-700", linea: "text-piel-700" },
-  { punto: "bg-arena-400", linea: "text-arena-400" },
-];
-const tonos = computed(
-  () => new Map(personas.value.map((p, i) => [p.userId, TONOS[i % TONOS.length]])),
-);
-const tono = (userId: string) => tonos.value.get(userId) ?? TONOS[0];
+// El mismo color que tiene cada quien en el resto de la aplicación.
+const tonos = computed(() => tonosDe(personas.value.map((p) => ({ _id: p.userId }))));
+const tono = (userId: string) => tonos.value.get(userId) ?? TONO_NEUTRO;
 
 /**
  * La evolución dibujada: la serie estirada a una caja de 100×24, del pesaje más viejo

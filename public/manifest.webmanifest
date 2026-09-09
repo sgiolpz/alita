@@ -1,7 +1,7 @@
 {
-  "name": "Alita · Ventas e inventario",
+  "name": "Alita · La asistente de Ivanna y Sergio",
   "short_name": "Alita",
-  "description": "Registra las ventas, reparte el stock y lleva la cuenta de los fiados.",
+  "description": "Lo del negocio y lo de la casa, al día: ventas, inventario, fiados y gastos.",
   "lang": "es-CL",
   "start_url": "/",
   "scope": "/",

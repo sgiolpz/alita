@@ -6,9 +6,13 @@ const fechaLarga = new Intl.DateTimeFormat("es-CL", {
 });
 
 export {
+  conMayusculaInicial,
+  indiceDePeriodo,
   kilos,
   pesos as money,
+  montoDeCuota,
   numeroDeKilos,
+  periodoDesde,
   portionLabel,
   porcionDeMezcla,
   variacion,
@@ -63,4 +67,30 @@ export function daysAgo(ms: number) {
   if (dias === 1) return "ayer";
   if (dias < 31) return `hace ${dias} días`;
   return `desde el ${shortDate(ms)}`;
+}
+
+const mesYAno = new Intl.DateTimeFormat("es-CL", { month: "long", year: "numeric" });
+const mesCorto = new Intl.DateTimeFormat("es-CL", { day: "numeric", month: "short" });
+
+/** El período dicho como se lee: "septiembre de 2026". */
+export function periodLabel(periodo: string) {
+  return mesYAno.format(finDePeriodo(periodo));
+}
+
+/** El mes solo, para las listas donde el año se repite: "septiembre". */
+export function periodMonth(periodo: string) {
+  return periodLabel(periodo).replace(/ de \d{4}$/, "");
+}
+
+/** Los bordes del ciclo, que no son los del mes: "25 ago al 25 sept". */
+export function periodRange(periodo: string) {
+  const fin = finDePeriodo(periodo);
+  const inicio = new Date(fin.getFullYear(), fin.getMonth() - 1, 25);
+  return `${mesCorto.format(inicio)} al ${mesCorto.format(fin)}`;
+}
+
+/** El día en que cierra el período: el 25 del mes que le da el nombre. */
+function finDePeriodo(periodo: string) {
+  const [year, month] = periodo.split("-").map(Number);
+  return new Date(year, month - 1, 25);
 }

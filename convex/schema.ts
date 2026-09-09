@@ -138,6 +138,60 @@ export default defineSchema({
     .index("by_user_day", ["userId", "day"])
     .index("by_day", ["day"]),
 
+  // En qué se fue la plata. Las administra quien usa la app, así que son filas y no
+  // una lista fija en el código.
+  expenseCategories: defineTable({
+    name: v.string(),
+    active: v.boolean(), // archivada deja de ofrecerse, pero lo viejo la sigue nombrando
+    createdBy: v.optional(v.id("users")),
+    createdAt: v.number(),
+  }).index("by_active", ["active"]),
+
+  // Un gasto del hogar. El monto es el total aunque se pague en cuotas, y el período
+  // es el ciclo del 25 al 25 en el que cayó: de ahí arrancan las cuotas.
+  expenses: defineTable({
+    description: v.string(),
+    amount: v.number(), // CLP, el total del gasto
+    category: v.id("expenseCategories"),
+    installments: v.number(), // 1 es al contado
+    period: v.string(), // AAAA-MM del período de la primera cuota
+    // Quien anota es quien pagó: acá lo escribe el que gastó, así que este campo dice
+    // de quién es el gasto. En las cuentas fijas, en cambio, el pagador se elige.
+    createdBy: v.id("users"),
+    createdAt: v.number(),
+  }).index("by_period", ["period"]),
+
+  // Un gasto que se repite período a período: se anota una vez y se cuenta solo,
+  // hasta el mes de término si es que tiene uno.
+  //
+  // Hay de dos clases. Los de monto parejo —el internet, los gastos comunes— traen su
+  // monto acá y valen lo mismo en todos los períodos. Los que varían —el agua, la luz—
+  // no tienen monto propio: el de cada período se anota aparte, en fixedAmounts.
+  fixedExpenses: defineTable({
+    name: v.string(), // de qué es la cuenta, escrito por quien la anota
+    variable: v.boolean(), // true cuando el monto cambia de un período a otro
+    amount: v.optional(v.number()), // el monto de todos los meses, si no varía
+    startPeriod: v.string(), // desde qué período se cuenta
+    endPeriod: v.optional(v.string()), // el último que lo cuenta; sin esto, es indefinido
+    payerId: v.id("users"), // a quién le toca pagarlo
+    createdBy: v.id("users"),
+    createdAt: v.number(),
+  }).index("by_startPeriod", ["startPeriod"]),
+
+  // Lo que costó un gasto fijo variable en un período. Mientras no exista la fila, ese
+  // período lo tiene pendiente de anotar y no suma nada.
+  fixedAmounts: defineTable({
+    fixedId: v.id("fixedExpenses"),
+    period: v.string(),
+    amount: v.number(),
+    createdBy: v.id("users"),
+    createdAt: v.number(),
+    updatedAt: v.optional(v.number()),
+  })
+    .index("by_fixed_period", ["fixedId", "period"])
+    .index("by_period", ["period"])
+    .index("by_fixed", ["fixedId"]),
+
   sales: defineTable({
     items: v.array(
       v.object({
