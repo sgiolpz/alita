@@ -166,9 +166,14 @@ function showToast(message: string) {
           </h1>
         </button>
 
-        <!-- En el teléfono todo esto se pliega tras la hamburguesa. -->
+        <!--
+          Hasta 1024 px todo esto se pliega tras la hamburguesa: con siete secciones,
+          la fecha y la cuenta, la fila entera recién cabe ahí. Un teléfono en
+          horizontal mide 780 u 844 y antes se quedaba sin menú y con la cabecera
+          partida en dos.
+        -->
         <button
-          class="ml-auto rounded-lg border border-arena-300/30 p-2.5 text-arena-200 transition hover:bg-cacao-950/60 sm:hidden"
+          class="ml-auto rounded-lg border border-arena-300/30 p-2.5 text-arena-200 transition hover:bg-cacao-950/60 lg:hidden"
           type="button"
           :aria-expanded="menuAbierto"
           aria-controls="menu-principal"
@@ -188,24 +193,24 @@ function showToast(message: string) {
         <!-- Al tocar fuera se cierra, como cualquier menú del teléfono. -->
         <div
           v-if="menuAbierto"
-          class="fixed inset-0 z-30 sm:hidden"
+          class="fixed inset-0 z-30 lg:hidden"
           aria-hidden="true"
           @click="menuAbierto = false"
         ></div>
 
         <div
           id="menu-principal"
-          class="absolute top-full right-0 z-40 w-56 rounded-l-xl border border-r-0 border-arena-300/15 bg-cacao-950 p-2 shadow-[0_18px_40px_-16px_rgb(0_0_0/0.75)] sm:contents"
-          :class="menuAbierto ? 'flex flex-col gap-2' : 'hidden sm:contents'"
+          class="absolute top-full right-0 z-40 max-h-[70svh] w-56 overflow-y-auto overscroll-contain rounded-l-xl border border-r-0 border-arena-300/15 bg-cacao-950 p-2 shadow-[0_18px_40px_-16px_rgb(0_0_0/0.75)] lg:contents"
+          :class="menuAbierto ? 'flex flex-col gap-2' : 'hidden lg:contents'"
         >
-        <nav class="w-full sm:order-none sm:w-auto" aria-label="Secciones">
+        <nav class="w-full lg:order-none lg:w-auto" aria-label="Secciones">
           <!-- En el teléfono es una lista hacia abajo; en escritorio, una fila. -->
-          <div class="flex flex-col gap-1 sm:flex-row sm:rounded-xl sm:bg-cacao-950/60 sm:p-1">
+          <div class="flex flex-col gap-1 lg:flex-row lg:rounded-xl lg:bg-cacao-950/60 lg:p-1">
             <button
               v-for="tab in tabs"
               :key="tab.id"
               type="button"
-              class="flex items-center rounded-lg px-3 py-2.5 text-left text-sm font-semibold transition sm:block sm:flex-none sm:px-4 sm:py-2 sm:text-center"
+              class="flex items-center rounded-lg px-3 py-2.5 text-left text-sm font-semibold transition lg:block lg:flex-none lg:px-4 lg:py-2 lg:text-center"
               :class="
                 screen === tab.id
                   ? 'bg-arena-300 text-cacao-900'
@@ -227,15 +232,15 @@ function showToast(message: string) {
         </nav>
 
         <div
-          class="flex items-center justify-between gap-3 border-t border-arena-300/15 px-1 pt-2 sm:ml-auto sm:gap-5 sm:border-0 sm:px-0 sm:pt-0"
+          class="flex items-center justify-between gap-3 border-t border-arena-300/15 px-1 pt-2 lg:ml-auto lg:gap-5 lg:border-0 lg:px-0 lg:pt-0"
         >
-          <p class="hidden text-sm text-arena-300 first-letter:uppercase sm:block">
+          <p class="hidden text-sm text-arena-300 first-letter:uppercase lg:block">
             {{ longDate(Date.now()) }}
           </p>
           <div class="flex items-center gap-2">
             <span class="text-sm font-semibold text-arena-100">{{ usuario?.name }}</span>
             <button
-              class="rounded-lg border border-arena-300/30 px-3 py-2.5 text-xs font-semibold text-arena-200 transition hover:bg-cacao-950/60 sm:py-1.5"
+              class="rounded-lg border border-arena-300/30 px-3 py-2.5 text-xs font-semibold text-arena-200 transition hover:bg-cacao-950/60 lg:py-1.5"
               type="button"
               :disabled="salir.pending.value"
               @click="cerrarSesion"
