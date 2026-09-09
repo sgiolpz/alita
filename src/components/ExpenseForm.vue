@@ -131,7 +131,7 @@ async function submit() {
     </div>
 
     <button class="btn-primary mt-5 w-full" type="submit" :disabled="crear.pending.value">
-      Anotar el gasto
+      Agregar
     </button>
 
     <p v-if="crear.error.value" class="mt-3 text-sm text-quemado">{{ crear.error.value }}</p>

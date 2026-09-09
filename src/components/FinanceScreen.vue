@@ -155,11 +155,6 @@ const porCategoria = computed(() => {
 const tonos = computed(() => tonosDe(datos.value?.personas ?? fijos.value?.personas ?? []));
 const tono = (userId: string) => tonos.value.get(userId) ?? TONO_NEUTRO;
 
-/** Cómo se marca un fijo en la tabla: <> si el monto cambia mes a mes, = si es parejo. */
-const marcaDeMonto = (variable: boolean) => (variable ? "<>" : "=");
-const queSignifica = (variable: boolean) =>
-  variable ? "El monto cambia cada mes" : "El monto es siempre igual";
-
 function mover(meses: number) {
   if (!periodo.value) return;
   elegido.value = periodoDesde(indiceDePeriodo(periodo.value) + meses);
@@ -511,7 +506,7 @@ const error = computed(
                 <h3 class="font-display text-sm font-bold text-cacao-900">Fijos</h3>
                 <span class="truncate text-xs text-piel-700">
                   <span v-if="(datos?.porAnotar ?? 0) > 0" class="text-tostado-600">
-                    faltan {{ datos?.porAnotar }} por anotar ·
+                    faltan {{ datos?.porAnotar }} por agregar ·
                   </span>
                   <span class="tabular">{{ money(totales.fijos) }}</span>
                 </span>
@@ -523,13 +518,6 @@ const error = computed(
                       <p class="flex min-w-0 flex-1 items-baseline gap-2 sm:order-1">
                         <span class="truncate text-sm font-medium text-cacao-900 sm:flex-1">
                           {{ fijo.name }}
-                        </span>
-                        <span
-                          class="tabular shrink-0 text-xs text-piel-700 sm:w-6 sm:text-center"
-                          :title="queSignifica(fijo.variable)"
-                          :aria-label="queSignifica(fijo.variable)"
-                        >
-                          {{ marcaDeMonto(fijo.variable) }}
                         </span>
                       </p>
                       <!-- Sin monto anotado no vale cero: vale "todavía no se sabe". -->
@@ -564,7 +552,7 @@ const error = computed(
                             anotando === fijo._id
                               ? "Cerrar"
                               : fijo.monto === null
-                                ? "Anotar"
+                                ? "Agregar"
                                 : "Cambiar"
                           }}
                         </button>
@@ -613,12 +601,11 @@ const error = computed(
             </div>
 
             <div v-if="porCategoria.length" class="card overflow-hidden">
-              <div
-                class="flex items-baseline justify-between gap-3 border-b border-arena-100 bg-arena-50 px-4 py-2"
+              <h3
+                class="font-display border-b border-arena-100 bg-arena-50 px-4 py-2 text-sm font-bold text-cacao-900"
               >
-                <h3 class="font-display text-sm font-bold text-cacao-900">Por categoría</h3>
-                <span class="text-xs text-piel-700">sin los fijos</span>
-              </div>
+                Por categoría
+              </h3>
               <ul class="divide-y divide-arena-100">
                 <li
                   v-for="fila in porCategoria"
@@ -654,7 +641,7 @@ const error = computed(
                 Nada anotado en este período
               </p>
               <p class="mt-1 text-sm text-piel-700">
-                Anota un gasto y aparecerá acá. El período va del 25 al 25, así que lo del 25
+                Agrega un gasto y aparecerá acá. El período va del 25 al 25, así que lo del 25
                 en adelante ya cuenta para el mes siguiente.
               </p>
             </div>
@@ -669,13 +656,13 @@ const error = computed(
               <summary
                 class="card flex cursor-pointer list-none items-center justify-between gap-2 px-5 py-3.5 lg:hidden [&::-webkit-details-marker]:hidden"
               >
-                <span class="font-display text-lg font-bold text-cacao-900">Anotar un gasto</span>
+                <span class="font-display text-lg font-bold text-cacao-900">Agregar un gasto</span>
                 <span aria-hidden="true" class="text-piel-700 transition-transform group-open:rotate-180">▾</span>
               </summary>
 
               <div class="mt-3 lg:mt-0">
                 <h3 class="font-display mb-3 hidden text-lg font-bold text-cacao-900 lg:block">
-                  Anotar un gasto
+                  Agregar un gasto
                 </h3>
                 <ExpenseForm
                   :categorias="datos?.categorias ?? []"
@@ -725,13 +712,6 @@ const error = computed(
                     :class="fijo.vigente ? 'text-cacao-900' : 'text-piel-700'"
                   >
                     {{ fijo.name }}
-                  </span>
-                  <span
-                    class="tabular shrink-0 text-xs text-piel-700 sm:w-6 sm:text-center"
-                    :title="queSignifica(fijo.variable)"
-                    :aria-label="queSignifica(fijo.variable)"
-                  >
-                    {{ marcaDeMonto(fijo.variable) }}
                   </span>
                   <span v-if="!fijo.vigente" class="chip chip-dato shrink-0">terminado</span>
                 </p>

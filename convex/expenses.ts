@@ -184,7 +184,7 @@ export const resumen = query({
       categorias: categorias
         .filter((c) => c.active)
         .map((c) => ({ _id: c._id, name: c.name }))
-        .sort((a, b) => a.name.localeCompare(b.name, "es")),
+        .sort(porNombre),
     };
   },
 });
@@ -483,6 +483,16 @@ export const eliminarFijo = mutation({
   },
 });
 
+/**
+ * Las categorías van por nombre, salvo "Otro", que es el cajón de sastre y siempre
+ * cierra la lista: al elegir se busca primero la que corresponde, y esa es la última.
+ */
+function porNombre(a: { name: string }, b: { name: string }) {
+  const cajon = (nombre: string) => /^otros?$/.test(nombre.trim().toLocaleLowerCase("es"));
+  if (cajon(a.name) !== cajon(b.name)) return cajon(a.name) ? 1 : -1;
+  return a.name.localeCompare(b.name, "es");
+}
+
 /** Un monto en pesos: entero y mayor que cero, que es lo que se puede gastar. */
 function enPesos(monto: number) {
   const pesos = Math.round(monto);
@@ -524,9 +534,7 @@ export const categorias = query({
         active: categoria.active,
         usos: usos.get(categoria._id) ?? 0,
       }))
-      .sort((a, b) =>
-        a.active === b.active ? a.name.localeCompare(b.name, "es") : a.active ? -1 : 1,
-      );
+      .sort((a, b) => (a.active === b.active ? porNombre(a, b) : a.active ? -1 : 1));
   },
 });
 
