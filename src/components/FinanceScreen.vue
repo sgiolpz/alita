@@ -27,8 +27,8 @@ type Gasto = {
   monto: number;
   restantes: number;
   createdAt: number;
-  authorId: string;
-  author: string;
+  payerId: string;
+  payer: string;
 };
 
 type Fijo = {
@@ -255,11 +255,11 @@ const error = computed(
 <template>
   <div class="space-y-6">
     <div class="flex flex-wrap items-center gap-3">
-      <h2 class="font-display text-2xl font-bold text-cacao-900">Finanzas</h2>
+      <h2 class="font-display text-2xl font-bold text-cacao-900">Gastos</h2>
       <div
         class="flex rounded-xl border border-arena-300 bg-arena-50 p-0.5"
         role="group"
-        aria-label="Qué mirar de las finanzas"
+        aria-label="Qué mirar de los gastos"
       >
         <button
           v-for="modo in (['periodo', 'fijos', 'categorias'] as const)"
@@ -391,8 +391,8 @@ const error = computed(
 
                   <div class="flex items-baseline gap-3 sm:contents">
                     <div class="flex min-w-0 flex-1 items-baseline gap-2 sm:order-2">
-                      <span class="chip shrink-0" :class="tono(gasto.authorId).chip">
-                        {{ gasto.author }}
+                      <span class="chip shrink-0" :class="tono(gasto.payerId).chip">
+                        {{ gasto.payer }}
                       </span>
                       <p class="min-w-0 flex-1 truncate text-xs text-piel-700">
                         {{ gasto.categoryName }} ·
@@ -458,8 +458,8 @@ const error = computed(
 
                   <div class="flex items-baseline gap-3 sm:contents">
                     <div class="flex min-w-0 flex-1 items-baseline gap-2 sm:order-2">
-                      <span class="chip shrink-0" :class="tono(gasto.authorId).chip">
-                        {{ gasto.author }}
+                      <span class="chip shrink-0" :class="tono(gasto.payerId).chip">
+                        {{ gasto.payer }}
                       </span>
                       <p class="min-w-0 flex-1 truncate text-xs text-piel-700">
                         {{ gasto.categoryName }} ·
@@ -666,6 +666,8 @@ const error = computed(
                 </h3>
                 <ExpenseForm
                   :categorias="datos?.categorias ?? []"
+                  :personas="datos?.personas ?? []"
+                  :yo="quien?._id"
                   @saved="(nombre) => emit('toast', `${nombre} quedó anotado.`)"
                 />
               </div>
@@ -685,14 +687,12 @@ const error = computed(
           <p class="tabular text-2xl leading-none font-semibold text-cacao-900">
             {{ money(fijos?.total ?? 0) }}
           </p>
-          <p class="mt-1 text-xs text-piel-700">suman los vigentes</p>
         </div>
         <div class="card px-4 py-3">
           <p class="label mb-1">Cuentas</p>
           <p class="tabular text-2xl leading-none font-semibold text-cacao-900">
             {{ (fijos?.fijos ?? []).filter((f) => f.vigente).length }}
           </p>
-          <p class="mt-1 text-xs text-piel-700">vigentes</p>
         </div>
       </section>
 

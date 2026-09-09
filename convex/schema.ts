@@ -155,9 +155,10 @@ export default defineSchema({
     category: v.id("expenseCategories"),
     installments: v.number(), // 1 es al contado
     period: v.string(), // AAAA-MM del período de la primera cuota
-    // Quien anota es quien pagó: acá lo escribe el que gastó, así que este campo dice
-    // de quién es el gasto. En las cuentas fijas, en cambio, el pagador se elige.
-    createdBy: v.id("users"),
+    // Quién lo pagó, que es de quien es el gasto para el reparto. Se elige al anotarlo:
+    // casi siempre es quien está escribiendo, pero uno puede anotar lo que pagó el otro.
+    payerId: v.id("users"),
+    createdBy: v.id("users"), // quién lo escribió
     createdAt: v.number(),
   }).index("by_period", ["period"]),
 

@@ -1,11 +1,15 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import { api } from "../../convex/_generated/api";
 import { useMutation } from "../lib/convex";
 import { conMayusculaInicial, money } from "../lib/format";
 
 // Las categorías se administran en su propia pestaña, así que llegan de afuera.
-const props = defineProps<{ categorias: { _id: string; name: string }[] }>();
+const props = defineProps<{
+  categorias: { _id: string; name: string }[];
+  personas: { _id: string; name: string }[];
+  yo?: string;
+}>();
 const emit = defineEmits<{ saved: [descripcion: string] }>();
 
 const crear = useMutation(api.expenses.crear);
@@ -15,10 +19,22 @@ const blank = () => ({
   amount: "" as number | "",
   category: props.categorias[0]?._id ?? "",
   installments: 1 as number | "",
+  // Casi siempre paga quien está anotando, pero uno puede anotar lo que pagó el otro.
+  payerId: props.yo ?? "",
 });
 
 const form = reactive(blank());
 const primero = ref<HTMLInputElement | null>(null);
+
+// La sesión llega después de armar el formulario, así que el pagador se pone cuando
+// se sepa quién está mirando: paga uno, salvo que se elija a la otra persona.
+watch(
+  () => props.yo,
+  (yo) => {
+    if (!form.payerId && yo) form.payerId = yo;
+  },
+  { immediate: true },
+);
 
 const monto = computed(() => (form.amount === "" ? 0 : Math.round(Number(form.amount))));
 const cuotas = computed(() => {
@@ -48,12 +64,17 @@ async function submit() {
     crear.error.value = "Elige una categoría.";
     return;
   }
+  if (!form.payerId) {
+    crear.error.value = "Elige quién lo pagó.";
+    return;
+  }
 
   const anotado = await crear.run({
     description: form.description,
     amount: monto.value,
     category: form.category as never,
     installments: cuotas.value,
+    payerId: form.payerId as never,
     // La fecha y la hora las pone el servidor; el desfase dice a qué período caen.
     tzOffsetMinutes: new Date().getTimezoneOffset(),
   });
@@ -62,7 +83,8 @@ async function submit() {
   const dicho = conMayusculaInicial(form.description);
   const categoria = form.category;
   Object.assign(form, blank());
-  // La siguiente compra suele ser de lo mismo: la categoría se queda puesta.
+  // La siguiente compra suele ser de lo mismo: la categoría se queda puesta. Quien
+  // paga, en cambio, vuelve a ser uno, que es lo que va a ser casi siempre.
   form.category = categoria;
   primero.value?.focus();
   emit("saved", dicho);
@@ -125,6 +147,16 @@ async function submit() {
           </option>
           <option v-for="opcion in categorias" :key="opcion._id" :value="opcion._id">
             {{ opcion.name }}
+          </option>
+        </select>
+      </div>
+
+      <div>
+        <label class="label" for="gasto-paga">Quién pagó</label>
+        <select id="gasto-paga" v-model="form.payerId" class="field" required>
+          <option value="" disabled>Elige a alguien</option>
+          <option v-for="persona in personas" :key="persona._id" :value="persona._id">
+            {{ persona.name }}
           </option>
         </select>
       </div>

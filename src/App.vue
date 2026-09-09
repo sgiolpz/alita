@@ -102,7 +102,7 @@ const tabs = computed<{ id: Screen; label: string }[]>(() => [
   { id: "recaudacion", label: "Recaudación" },
   { id: "calculadora", label: "Calculadora" },
   { id: "pesa", label: "Pesa" },
-  { id: "finanzas", label: "Finanzas" },
+  { id: "finanzas", label: "Gastos" },
   ...(usuario.value?.admin ? [{ id: "usuarios" as const, label: "Usuarios" }] : []),
 ]);
 

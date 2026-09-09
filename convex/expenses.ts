@@ -65,9 +65,8 @@ export const resumen = query({
         monto: montoDeCuota(gasto.amount, gasto.installments, cuota),
         restantes: gasto.installments - cuota,
         createdAt: gasto.createdAt,
-        // Quien anota es quien pagó, así que esto es de quién es el gasto.
-        authorId: gasto.createdBy,
-        author: quienEs(gasto.createdBy),
+        payerId: gasto.payerId,
+        payer: quienEs(gasto.payerId),
       };
 
       (gasto.installments > 1 ? cuotas : gastos).push(fila);
@@ -131,7 +130,7 @@ export const resumen = query({
     const puesto = new Map<string, number>();
     const anotar = (userId: string, monto: number) =>
       puesto.set(userId, (puesto.get(userId) ?? 0) + monto);
-    for (const gasto of [...gastos, ...cuotas]) anotar(gasto.authorId, gasto.monto);
+    for (const gasto of [...gastos, ...cuotas]) anotar(gasto.payerId, gasto.monto);
     for (const fijo of fijos) anotar(fijo.payerId, fijo.monto ?? 0);
 
     const porPersona = users.map((u) => ({
@@ -200,8 +199,8 @@ type Gasto = {
   monto: number;
   restantes: number;
   createdAt: number;
-  authorId: Id<"users">;
-  author: string;
+  payerId: Id<"users">;
+  payer: string;
 };
 
 /** Todas las cuentas fijas, vigentes y terminadas: la sección donde se administran. */
@@ -260,6 +259,7 @@ export const crear = mutation({
     amount: v.number(),
     category: v.id("expenseCategories"),
     installments: v.number(),
+    payerId: v.id("users"),
     tzOffsetMinutes: v.number(),
   },
   handler: async (ctx, args) => {
@@ -270,6 +270,9 @@ export const crear = mutation({
 
     const categoria = await ctx.db.get(args.category);
     if (!categoria) throw new ConvexError("Esa categoría ya no existe.");
+
+    const pagador = await ctx.db.get(args.payerId);
+    if (!pagador) throw new ConvexError("Esa cuenta ya no existe.");
 
     const amount = enPesos(args.amount);
     const installments = Math.round(args.installments);
@@ -285,6 +288,7 @@ export const crear = mutation({
       installments,
       // La fecha del gasto es la de ahora: de ella sale el período, y de ahí las cuotas.
       period: periodoDe(createdAt, args.tzOffsetMinutes),
+      payerId: args.payerId,
       createdBy: quien._id,
       createdAt,
     });
