@@ -302,13 +302,15 @@ const error = computed(
               {{ periodo ? periodLabel(periodo) : "…" }}
             </p>
             <p class="truncate text-xs text-piel-700">
-              <span v-if="periodo" class="tabular">{{ periodRange(periodo) }}</span>
-              <template v-if="!enCurso && periodo">
-                ·
-                <button class="btn-link" type="button" @click="elegido = null">
-                  volver al actual
-                </button>
-              </template>
+              <span v-if="enCurso && periodo" class="tabular">{{ periodRange(periodo) }}</span>
+              <button
+                v-else-if="periodo"
+                class="btn-link"
+                type="button"
+                @click="elegido = null"
+              >
+                volver al actual
+              </button>
             </p>
           </div>
 
