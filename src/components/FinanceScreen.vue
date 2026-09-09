@@ -201,7 +201,7 @@ function abrirMonto(fijo: Fijo) {
 async function guardarMonto(fijo: Fijo) {
   const monto = Math.round(Number(montoNuevo.value));
   if (montoNuevo.value === "" || !Number.isFinite(monto) || monto <= 0) {
-    anotarMonto.error.value = "Escribe cuánto llegó.";
+    anotarMonto.error.value = "Escribe cuánto es.";
     return;
   }
 
@@ -566,7 +566,7 @@ const error = computed(
                   >
                     <div class="flex flex-wrap items-end gap-3">
                       <div class="w-36">
-                        <label class="label" :for="`fijo-monto-${fijo._id}`">Cuánto llegó</label>
+                        <label class="label" :for="`fijo-monto-${fijo._id}`">Cuánto es</label>
                         <input
                           :id="`fijo-monto-${fijo._id}`"
                           v-model="montoNuevo"
