@@ -319,7 +319,7 @@ export const crearFijo = mutation({
     const quien = await requireUser(ctx, args.token);
 
     const name = conMayusculaInicial(args.name);
-    if (!name) throw new ConvexError("Escribe qué cuenta es.");
+    if (!name) throw new ConvexError("Escribe el nombre del gasto fijo.");
 
     if (!args.variable && args.amount === undefined) {
       throw new ConvexError("Escribe el monto, o marca que cambia cada mes.");
@@ -367,7 +367,7 @@ export const actualizarFijo = mutation({
     if (!fijo) throw new ConvexError("Esa cuenta ya no existe.");
 
     const name = conMayusculaInicial(args.name);
-    if (!name) throw new ConvexError("Escribe qué cuenta es.");
+    if (!name) throw new ConvexError("Escribe el nombre del gasto fijo.");
 
     if (!args.variable && args.amount === undefined) {
       throw new ConvexError("Escribe el monto, o marca que cambia cada mes.");

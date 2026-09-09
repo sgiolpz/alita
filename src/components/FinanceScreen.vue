@@ -364,7 +364,7 @@ const error = computed(
             <p class="tabular text-2xl leading-none font-semibold text-piel-800">
               {{ money(totales.total) }}
             </p>
-            <p class="mt-1 truncate text-xs text-piel-700">gastados al mes</p>
+            <p class="mt-1 truncate text-xs text-piel-700">gastado en el mes</p>
           </div>
         </section>
 
@@ -844,7 +844,7 @@ const error = computed(
               class="card flex cursor-pointer list-none items-center justify-between gap-2 px-5 py-3.5 lg:hidden [&::-webkit-details-marker]:hidden"
             >
               <span class="font-display text-lg font-bold text-cacao-900">
-                {{ editando ? "Editar el fijo" : "Agregar un fijo" }}
+                {{ editando ? "Editar el gasto fijo" : "Agregar un gasto fijo" }}
               </span>
               <span aria-hidden="true" class="text-piel-700 transition-transform group-open:rotate-180">▾</span>
             </summary>

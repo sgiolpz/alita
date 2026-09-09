@@ -79,7 +79,7 @@ watch(
 
 async function submit() {
   if (!form.name.trim()) {
-    aviso.value.value = "Escribe qué cuenta es.";
+    aviso.value.value = "Escribe el nombre del gasto fijo.";
     nombre.value?.focus();
     return;
   }
@@ -122,7 +122,7 @@ async function submit() {
   <form class="card p-5" @submit.prevent="submit">
     <div class="space-y-4">
       <div>
-        <label class="label" for="fijo-nombre">Qué cuenta es</label>
+        <label class="label" for="fijo-nombre">Nombre</label>
         <input
           id="fijo-nombre"
           ref="nombre"
