@@ -134,6 +134,9 @@ export default defineSchema({
     day: v.string(),
     createdAt: v.number(),
     updatedAt: v.optional(v.number()), // cuándo se corrigió, si se corrigió
+    // Anotado después, para un día que ya pasó: se sabe el día pero no la hora del
+    // pesaje, así que createdAt dice cuándo se escribió y no cuándo se pesó.
+    backdated: v.optional(v.boolean()),
   })
     .index("by_user_day", ["userId", "day"])
     .index("by_day", ["day"]),

@@ -113,6 +113,13 @@ export function montoDeCuota(total: number, cuotas: number, cuota: number) {
   return cuota === 1 ? base + (total - base * cuotas) : base;
 }
 
+/** Un día bien escrito y que exista en el calendario: "2026-02-30" no pasa. */
+export function esDia(dia: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) return false;
+  const [year, month, day] = dia.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day)).toISOString().slice(0, 10) === dia;
+}
+
 /** Un peso escrito como se lee: 72,45 kg — siempre con sus dos decimales. */
 export function kilos(kg: number) {
   return `${numeroDeKilos(kg)} kg`;

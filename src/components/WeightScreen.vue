@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { api } from "../../convex/_generated/api";
 import { useMutation, useQuery } from "../lib/convex";
 import { dayLabel, kilos, numeroDeKilos, shortDayLabel, time, variacion } from "../lib/format";
@@ -23,6 +23,8 @@ type Pesaje = {
   day: string;
   createdAt: number;
   updatedAt?: number;
+  // Anotado otro día que el que le corresponde: no se sabe a qué hora fue el pesaje.
+  backdated: boolean;
   cambio: number | null;
 };
 
@@ -49,18 +51,48 @@ const datos = computed(() => pesa.data.value as Historial | undefined);
 const personas = computed<Persona[]>(() => datos.value?.personas ?? []);
 const dias = computed<Jornada[]>(() => datos.value?.dias ?? []);
 
-/** Lo mío de hoy, si ya está anotado: entonces el campo corrige en vez de crear. */
-const hoy = computed(() => {
-  const ultimo = personas.value.find((p) => p.yo)?.ultimo;
-  return ultimo && ultimo.day === datos.value?.hoy ? ultimo : null;
+const hoyDia = computed(() => datos.value?.hoy ?? "");
+
+/*
+ * El día que se está anotando. Vacío es hoy, que es lo de siempre; se elige otro para
+ * anotar un pesaje que se pasó, y queda guardado con esa fecha y no con la de hoy.
+ */
+const fecha = ref("");
+const dia = computed(() => fecha.value || hoyDia.value);
+const esHoy = computed(() => dia.value === hoyDia.value);
+
+// El campo de fecha muestra hoy aunque no se haya elegido nada.
+const diaElegido = computed({
+  get: () => dia.value,
+  set: (elegido: string) => {
+    fecha.value = elegido === hoyDia.value ? "" : elegido;
+  },
 });
 
+// Lo que ya hay anotado ese día, si hay: entonces el campo corrige en vez de crear.
+const delDia = useQuery(api.weights.delDia, () => ({ day: dia.value }));
+const existente = computed(
+  () => delDia.data.value as { _id: string; kg: number } | null | undefined,
+);
+
 const peso = ref("");
-const corrigiendo = ref(false);
+const abierto = ref(false);
 const aviso = ref<string | null>(null);
 
-// Sin pesaje de hoy el campo está a la vista: es lo que se viene a hacer.
-const pidiendoPeso = computed(() => !hoy.value || corrigiendo.value);
+// Hoy ya anotado y nadie pidió corregir ni elegir otro día: basta con decirlo.
+const hoyListo = computed(() => esHoy.value && !!existente.value && !abierto.value);
+
+// Al cambiar de día el campo parte con lo anotado ese día, o vacío si no hay nada.
+watch(
+  () => [dia.value, existente.value?._id] as const,
+  () => {
+    peso.value = existente.value ? kilos(existente.value.kg).replace(" kg", "") : "";
+    aviso.value = null;
+    registrar.error.value = null;
+    corregir.error.value = null;
+  },
+);
+
 const enviando = computed(() => registrar.pending.value || corregir.pending.value);
 const error = computed(() => aviso.value ?? registrar.error.value ?? corregir.error.value);
 
@@ -97,18 +129,24 @@ function cambio(kg: number | null) {
 }
 
 function corregirHoy() {
-  corrigiendo.value = true;
-  aviso.value = null;
-  registrar.error.value = null;
-  corregir.error.value = null;
-  // Parte con lo anotado: casi siempre se cambia un dígito, no el número entero.
-  peso.value = hoy.value ? kilos(hoy.value.kg).replace(" kg", "") : "";
+  abierto.value = true;
+}
+
+// Para anotar uno que se pasó se parte por ayer, que es lo que casi siempre falta.
+function otroDia() {
+  abierto.value = true;
+  fecha.value = diaAnterior(hoyDia.value);
 }
 
 function cancelar() {
-  corrigiendo.value = false;
-  peso.value = "";
+  abierto.value = false;
+  fecha.value = "";
   aviso.value = null;
+}
+
+function diaAnterior(dia: string) {
+  const [year, month, day] = dia.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day - 1)).toISOString().slice(0, 10);
 }
 
 async function guardar() {
@@ -121,15 +159,27 @@ async function guardar() {
   }
   aviso.value = null;
 
-  const anotado = hoy.value;
+  const anotado = existente.value;
+  const elegido = dia.value;
   const guardado = anotado
     ? await corregir.run({ weightId: anotado._id as never, kg })
-    : await registrar.run({ kg, tzOffsetMinutes: desfase() });
+    : await registrar.run({
+        kg,
+        tzOffsetMinutes: desfase(),
+        // Hoy lo decide el servidor, como siempre; un día elegido viaja tal cual.
+        day: fecha.value || undefined,
+      });
   if (guardado === undefined) return;
 
-  corrigiendo.value = false;
+  abierto.value = false;
+  fecha.value = "";
   peso.value = "";
-  emit("toast", `Hoy pesas ${kilos(guardado)}.`);
+  emit(
+    "toast",
+    elegido === hoyDia.value
+      ? `Hoy pesas ${kilos(guardado)}.`
+      : `${shortDayLabel(elegido)} quedó con ${kilos(guardado)}.`,
+  );
 }
 </script>
 
@@ -186,13 +236,30 @@ async function guardar() {
       </div>
     </section>
 
-    <!-- Anotar es cosa de uno: acá solo se toca el peso propio, y el de hoy. -->
+    <!-- Anotar es cosa de uno: el peso propio, de hoy o de un día que se pasó. -->
     <section class="card p-4">
-      <div v-if="pidiendoPeso" class="flex flex-wrap items-end gap-3">
+      <div v-if="hoyListo" class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <p class="text-sm text-cacao-900">Tu peso de hoy ya está anotado.</p>
+        <span class="flex items-baseline gap-1">
+          <button class="btn-link" type="button" @click="corregirHoy">Corregir</button>
+          <button class="btn-link" type="button" @click="otroDia">Otro día</button>
+        </span>
+      </div>
+
+      <div v-else class="flex flex-wrap items-end gap-3">
+        <div class="w-40">
+          <label class="label" for="peso-dia">Día</label>
+          <input
+            id="peso-dia"
+            v-model="diaElegido"
+            class="field tabular"
+            type="date"
+            :max="hoyDia"
+          />
+        </div>
+
         <div class="w-36">
-          <label class="label" for="peso-hoy">
-            {{ hoy ? "Corregir tu peso" : "Tu peso de hoy" }}
-          </label>
+          <label class="label" for="peso-hoy">Tu peso</label>
           <div class="relative">
             <input
               id="peso-hoy"
@@ -213,19 +280,16 @@ async function guardar() {
         </div>
 
         <button class="btn-primary" type="button" :disabled="enviando" @click="guardar">
-          {{ hoy ? "Guardar" : "Anotar" }}
+          {{ existente ? "Guardar" : "Anotar" }}
         </button>
-        <button v-if="hoy" class="btn-ghost" type="button" @click="cancelar">Cancelar</button>
-      </div>
-
-      <div v-else class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <p class="text-sm text-cacao-900">Tu peso de hoy ya está anotado.</p>
-        <button class="btn-link" type="button" @click="corregirHoy">Corregir</button>
+        <button v-if="abierto" class="btn-ghost" type="button" @click="cancelar">Cancelar</button>
       </div>
 
       <p v-if="error" class="mt-3 text-sm text-quemado">{{ error }}</p>
-      <p v-else-if="pidiendoPeso" class="mt-3 text-xs text-piel-700">
-        Un pesaje al día. Si te equivocas, lo corriges el mismo día.
+      <p v-else-if="!hoyListo" class="mt-3 text-xs text-piel-700">
+        <template v-if="existente">Ese día ya está anotado: lo que escribas lo corrige.</template>
+        <template v-else-if="!esHoy">Se guarda con el día que elegiste, no con el de hoy.</template>
+        <template v-else>Un pesaje por día. Si se te pasó uno, elige el día.</template>
       </p>
     </section>
 
@@ -276,7 +340,8 @@ async function guardar() {
               <!-- pl-4: en el teléfono la segunda línea entra bajo el nombre, no bajo el punto. -->
               <div class="flex items-baseline gap-3 pl-4 sm:contents">
                 <span class="tabular min-w-0 flex-1 truncate text-xs text-piel-700 sm:order-3 sm:flex-none">
-                  {{ time(pesaje.createdAt) }}
+                  <template v-if="pesaje.backdated">anotado después</template>
+                  <template v-else>{{ time(pesaje.createdAt) }}</template>
                   <template v-if="pesaje.updatedAt"> · corregido</template>
                 </span>
                 <span

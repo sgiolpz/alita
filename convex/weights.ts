@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { requireUser } from "./auth";
-import { diaLocal, kilos } from "./formato";
+import { diaLocal, esDia, kilos } from "./formato";
 
 /** Entre cuánto y cuánto pesa una persona. Fuera de ahí el número no está en kilos. */
 const MINIMO = 20;
@@ -89,6 +89,7 @@ export const historial = query({
           day: pesaje.day,
           createdAt: pesaje.createdAt,
           updatedAt: pesaje.updatedAt,
+          backdated: pesaje.backdated === true,
           // Contra el pesaje anterior de esa misma persona, no contra la fila de arriba.
           cambio: i + 1 < pesajes.length ? redondear(pesaje.kg - pesajes[i + 1].kg) : null,
         })),
@@ -121,25 +122,64 @@ export const historial = query({
  * vez de anotarse de nuevo.
  */
 export const registrar = mutation({
-  args: { token: v.string(), kg: v.number(), tzOffsetMinutes: v.number() },
-  handler: async (ctx, { token, kg, tzOffsetMinutes }) => {
+  args: {
+    token: v.string(),
+    kg: v.number(),
+    tzOffsetMinutes: v.number(),
+    // El día al que corresponde el pesaje. Sin él es hoy; con él, uno que se pasó.
+    day: v.optional(v.string()),
+  },
+  handler: async (ctx, { token, kg, tzOffsetMinutes, day }) => {
     const quien = await requireUser(ctx, token);
     const peso = enKilos(kg);
-    const day = diaLocal(Date.now(), tzOffsetMinutes);
+    const hoy = diaLocal(Date.now(), tzOffsetMinutes);
+
+    const dia = day ?? hoy;
+    if (!esDia(dia)) throw new ConvexError("Ese día no existe.");
+    if (dia > hoy) {
+      throw new ConvexError("No se puede anotar el peso de un día que todavía no llega.");
+    }
 
     const anotado = await ctx.db
       .query("weights")
-      .withIndex("by_user_day", (q) => q.eq("userId", quien._id).eq("day", day))
+      .withIndex("by_user_day", (q) => q.eq("userId", quien._id).eq("day", dia))
       .unique();
 
     if (anotado) {
       throw new ConvexError(
-        `Hoy ya anotaste ${kilos(anotado.kg)}. Corrige ese pesaje si el número cambió.`,
+        dia === hoy
+          ? `Hoy ya anotaste ${kilos(anotado.kg)}. Corrige ese pesaje si el número cambió.`
+          : `Ese día ya tiene ${kilos(anotado.kg)} anotados. Corrígelo en vez de anotar otro.`,
       );
     }
 
-    await ctx.db.insert("weights", { userId: quien._id, kg: peso, day, createdAt: Date.now() });
+    await ctx.db.insert("weights", {
+      userId: quien._id,
+      kg: peso,
+      day: dia,
+      createdAt: Date.now(),
+      // Se guarda con el día elegido; la hora del pesaje no se sabe y no se inventa.
+      ...(dia !== hoy ? { backdated: true } : {}),
+    });
     return peso;
+  },
+});
+
+/**
+ * Lo que anotó quien mira para un día, si anotó algo. Con eso el formulario corrige
+ * ese pesaje en vez de intentar anotar un segundo para la misma fecha.
+ */
+export const delDia = query({
+  args: { token: v.string(), day: v.string() },
+  handler: async (ctx, { token, day }) => {
+    const quien = await requireUser(ctx, token);
+    if (!esDia(day)) return null;
+
+    const pesaje = await ctx.db
+      .query("weights")
+      .withIndex("by_user_day", (q) => q.eq("userId", quien._id).eq("day", day))
+      .unique();
+    return pesaje ? { _id: pesaje._id, kg: pesaje.kg } : null;
   },
 });
 
