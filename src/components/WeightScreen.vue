@@ -184,11 +184,7 @@ async function guardar() {
 </script>
 
 <template>
-  <!--
-    En el teléfono se entra a anotar, así que el formulario va arriba y las tarjetas de
-    cada quien después. Desde lg vuelve el orden de siempre: primero cómo va cada uno.
-  -->
-  <div class="flex flex-col gap-6">
+  <div class="space-y-6">
     <!-- Una tarjeta por persona: cuánto pesa, cuánto cambió y cómo viene la curva. -->
     <section class="stats">
       <div v-for="persona in personas" :key="persona.userId" class="card px-4 py-3">
@@ -241,7 +237,7 @@ async function guardar() {
     </section>
 
     <!-- Anotar es cosa de uno: el peso propio, de hoy o de un día que se pasó. -->
-    <section class="card order-first p-4 lg:order-none">
+    <section class="card p-4">
       <div v-if="hoyListo" class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <p class="text-sm text-cacao-900">Tu peso de hoy ya está anotado.</p>
         <span class="flex items-baseline gap-1">
@@ -250,7 +246,10 @@ async function guardar() {
         </span>
       </div>
 
-      <div v-else class="grid grid-cols-2 items-end gap-3 sm:flex sm:flex-wrap">
+      <div
+        v-else
+        class="grid grid-cols-[minmax(0,1fr)_7.5rem] items-end gap-3 sm:flex sm:flex-wrap"
+      >
         <div class="min-w-0 sm:w-40">
           <label class="label" for="peso-dia">Día</label>
           <input
