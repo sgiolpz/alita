@@ -3,13 +3,13 @@ import { computed, nextTick, onUnmounted, ref, watch } from "vue";
 import { api } from "../../convex/_generated/api";
 import { useMutation, useQuery } from "../lib/convex";
 import {
+  dayOfMonth,
   indiceDePeriodo,
   money,
   periodLabel,
   periodMonth,
   periodRange,
   periodoDesde,
-  time,
 } from "../lib/format";
 import { TONO_NEUTRO, tonosDe } from "../lib/personas";
 import CategoryManager from "./CategoryManager.vue";
@@ -167,6 +167,21 @@ function mover(meses: number) {
  * En escritorio vive en su columna y está siempre abierto.
  */
 const anotarAbierto = ref(true);
+const formGasto = ref<InstanceType<typeof ExpenseForm> | null>(null);
+
+/**
+ * Llegar listo para escribir un gasto, venga de donde venga: en el período que corre,
+ * que es donde cae lo que se anota, con el formulario abierto y el cursor puesto.
+ */
+async function anotar() {
+  vista.value = "periodo";
+  elegido.value = null;
+  anotarAbierto.value = true;
+  await nextTick();
+  formGasto.value?.enfocar();
+}
+
+defineExpose({ anotar });
 const anchoLg = window.matchMedia("(min-width: 1024px)");
 const formAbierto = ref(anchoLg.matches);
 const seguirAncho = (e: MediaQueryListEvent) => (formAbierto.value = e.matches);
@@ -422,7 +437,7 @@ const error = computed(
                         </span>
                         <p class="min-w-0 flex-1 truncate text-xs text-piel-700">
                           {{ gasto.categoryName }} ·
-                          <span class="tabular">{{ time(gasto.createdAt) }}</span>
+                          día <span class="tabular">{{ dayOfMonth(gasto.createdAt) }}</span>
                         </p>
                       </div>
 
@@ -763,6 +778,7 @@ const error = computed(
                   Agregar un gasto
                 </h3>
                 <ExpenseForm
+                  ref="formGasto"
                   :categorias="datos?.categorias ?? []"
                   :personas="datos?.personas ?? []"
                   :yo="quien?._id"

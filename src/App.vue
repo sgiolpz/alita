@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch } from "vue";
+import { computed, nextTick, onUnmounted, ref, watch } from "vue";
 import { api } from "../convex/_generated/api";
 import AdminScreen from "./components/AdminScreen.vue";
 import CalculatorScreen from "./components/CalculatorScreen.vue";
@@ -112,6 +112,15 @@ function irA(destino: Screen) {
   menuAbierto.value = false;
 }
 
+// Gastos se abre ya listo para escribir; hay que esperar a que la pantalla exista.
+const pantallaGastos = ref<InstanceType<typeof FinanceScreen> | null>(null);
+
+async function anotarGasto() {
+  irA("finanzas");
+  await nextTick();
+  pantallaGastos.value?.anotar();
+}
+
 async function cerrarSesion() {
   await salir.run({});
   setToken(null);
@@ -156,19 +165,32 @@ function showToast(message: string) {
     <!-- safe-top: instalada en el iPhone, la cabecera se mete bajo la barra de estado. -->
     <header class="safe-top relative bg-cacao-900 text-arena-100">
       <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-4 px-4 py-4 sm:px-6 lg:gap-x-4">
-        <!-- El nombre es también la vuelta a casa: Ventas es donde se trabaja. -->
-        <button
-          type="button"
-          class="flex items-center gap-3 rounded-lg transition hover:opacity-80"
-          aria-label="Ir a Ventas"
-          @click="irA('ventas')"
-        >
-          <!-- Alita, la pug que le da el nombre a la app. -->
-          <img src="/alita.png" alt="" class="h-9 w-auto shrink-0" />
+        <!--
+          Los dos atajos de todos los días: Alita, la pug que le da el nombre a la app,
+          lleva a registrar una venta; el nombre escrito, a agregar un gasto.
+        -->
+        <div class="flex items-center gap-3">
+          <button
+            type="button"
+            class="shrink-0 rounded-lg transition hover:opacity-80"
+            aria-label="Registrar una venta"
+            title="Registrar una venta"
+            @click="irA('ventas')"
+          >
+            <img src="/alita.png" alt="" class="h-9 w-auto" />
+          </button>
           <h1 class="font-display text-2xl leading-none font-extrabold tracking-tight text-hueso">
-            Alita
+            <button
+              type="button"
+              class="rounded-lg transition hover:opacity-80"
+              aria-label="Agregar un gasto"
+              title="Agregar un gasto"
+              @click="anotarGasto"
+            >
+              Alita
+            </button>
           </h1>
-        </button>
+        </div>
 
         <!--
           Hasta 1024 px todo esto se pliega tras la hamburguesa: con siete secciones,
@@ -264,7 +286,11 @@ function showToast(message: string) {
       <CashScreen v-else-if="screen === 'recaudacion'" @toast="showToast" />
       <CalculatorScreen v-else-if="screen === 'calculadora'" />
       <WeightScreen v-else-if="screen === 'pesa'" @toast="showToast" />
-      <FinanceScreen v-else-if="screen === 'finanzas'" @toast="showToast" />
+      <FinanceScreen
+        v-else-if="screen === 'finanzas'"
+        ref="pantallaGastos"
+        @toast="showToast"
+      />
       <AdminScreen v-else @toast="showToast" />
     </main>
   </div>

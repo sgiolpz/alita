@@ -9,6 +9,8 @@ const emit = defineEmits<{ entro: [name: string] }>();
 // Entrar es lo único que no lleva token: es justamente lo que viene a buscar.
 const signIn = useAction(api.auth.signIn, { auth: false });
 
+const version = __APP_VERSION__;
+
 const username = ref("");
 const password = ref("");
 
@@ -83,7 +85,9 @@ async function entrar() {
         {{ signIn.pending.value ? "Entrando…" : "Entrar" }}
       </button>
 
-      <p class="mt-5 text-center text-xs text-piel-700">Asistente de Ivanna y Sergio.</p>
+      <p class="mt-5 text-center text-xs text-piel-700">
+        Asistente de Ivanna y Sergio · <span class="tabular">v{{ version }}</span>
+      </p>
     </form>
   </div>
 </template>

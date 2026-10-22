@@ -77,6 +77,22 @@ se leen desde el botón **Ver movimientos** de cada producto: ahí está su hist
 stock inicial hasta la última entrega.
 Anular una venta devuelve las porciones a quien vendió, que es de donde salieron.
 
+## Versiones
+
+La versión está en `package.json` y se ve al pie del login. Vite la escribe en la app al armarla
+(`__APP_VERSION__`, en `vite.config.ts`), así que lo que se ve es siempre lo que está desplegado.
+
+Se sube junto con el cambio que la justifica, en el mismo commit, y ese commit se marca con su
+etiqueta `vX.Y.Z`:
+
+- **parche** (`1.0.0 → 1.0.1`): un arreglo, o un ajuste de cómo se ve algo.
+- **menor** (`1.0.0 → 1.1.0`): algo nuevo que se puede hacer.
+- **mayor** (`1.0.0 → 2.0.0`): un cambio que obliga a hacer las cosas de otra manera.
+
+```bash
+npm version minor --no-git-tag-version   # o patch, o major
+```
+
 ## Desplegar en Vercel
 
 ```bash

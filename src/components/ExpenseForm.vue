@@ -26,6 +26,9 @@ const blank = () => ({
 const form = reactive(blank());
 const primero = ref<HTMLInputElement | null>(null);
 
+// Para llegar desde afuera con el cursor puesto donde se empieza a escribir.
+defineExpose({ enfocar: () => primero.value?.focus() });
+
 // La sesión llega después de armar el formulario, así que el pagador se pone cuando
 // se sepa quién está mirando: paga uno, salvo que se elija a la otra persona.
 watch(

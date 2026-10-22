@@ -21,6 +21,8 @@ export {
 /** La palabra que corresponde: uno o varios. `plural(1, "porción", "porciones")`. */
 export const plural = (n: number, uno: string, varios: string) => (n === 1 ? uno : varios);
 export const time = (ms: number) => hora.format(new Date(ms));
+/** El número del día. En un período del 25 al 25 no se repite, así que basta para ubicarlo. */
+export const dayOfMonth = (ms: number) => new Date(ms).getDate();
 export const longDate = (ms: number) => fechaLarga.format(new Date(ms));
 
 const fechaCorta = new Intl.DateTimeFormat("es-CL", { day: "numeric", month: "short" });
