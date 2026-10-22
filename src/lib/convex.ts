@@ -1,6 +1,6 @@
 import { ConvexClient } from "convex/browser";
 import { ConvexError } from "convex/values";
-import type { FunctionReference, FunctionReturnType } from "convex/server";
+import type { FunctionArgs, FunctionReference, FunctionReturnType } from "convex/server";
 import { computed, ref, shallowRef, toValue, watchEffect, type MaybeRefOrGetter } from "vue";
 import { SESION_INVALIDA } from "../../convex/mensajes";
 import { setToken, token } from "./session";
@@ -20,7 +20,7 @@ type Opciones = { auth?: boolean };
 /** Suscripción viva a una consulta de Convex: se re-renderiza sola cuando cambian los datos. */
 export function useQuery<Q extends QueryRef>(
   query: Q,
-  args: MaybeRefOrGetter<SinToken<Q["_args"]>> = {} as SinToken<Q["_args"]>,
+  args: MaybeRefOrGetter<SinToken<FunctionArgs<Q>>> = {} as SinToken<FunctionArgs<Q>>,
   opciones: Opciones = {},
 ) {
   const data = shallowRef<FunctionReturnType<Q> | undefined>(undefined);
@@ -64,13 +64,13 @@ export function useAction<A extends FunctionReference<"action">>(
 }
 
 function ejecutable<F extends FunctionReference<"mutation" | "action">>(
-  llamar: (args: F["_args"]) => Promise<unknown>,
+  llamar: (args: FunctionArgs<F>) => Promise<unknown>,
   opciones: Opciones,
 ) {
   const pending = ref(false);
   const error = ref<string | null>(null);
 
-  async function run(args: SinToken<F["_args"]>): Promise<FunctionReturnType<F> | undefined> {
+  async function run(args: SinToken<FunctionArgs<F>>): Promise<FunctionReturnType<F> | undefined> {
     if (!convex) {
       error.value = "Todavía no hay conexión con Convex.";
       return undefined;

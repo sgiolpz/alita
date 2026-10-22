@@ -1,0 +1,2 @@
+# Convex escribe estos archivos con LF en cada `convex dev`; así git no los marca como cambiados.
+convex/_generated/** text eol=lf
