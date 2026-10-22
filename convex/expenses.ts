@@ -307,6 +307,25 @@ export const eliminar = mutation({
   },
 });
 
+/**
+ * Corregir en qué se gastó. Solo cambia el texto: el monto, las cuotas y quién pagó
+ * mueven los totales y el reparto, y para eso se borra y se anota de nuevo.
+ */
+export const cambiarTexto = mutation({
+  args: { token: v.string(), expenseId: v.id("expenses"), description: v.string() },
+  handler: async (ctx, { token, expenseId, description }) => {
+    await requireUser(ctx, token);
+
+    const gasto = await ctx.db.get(expenseId);
+    if (!gasto) throw new ConvexError("Ese gasto ya no existe.");
+
+    const texto = conMayusculaInicial(description);
+    if (!texto) throw new ConvexError("Escribe en qué se gastó.");
+    if (texto !== gasto.description) await ctx.db.patch(expenseId, { description: texto });
+    return texto;
+  },
+});
+
 export const crearFijo = mutation({
   args: {
     token: v.string(),

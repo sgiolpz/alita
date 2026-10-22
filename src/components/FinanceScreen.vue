@@ -113,6 +113,7 @@ const administrables = useQuery(api.expenses.fijos, () => ({ tzOffsetMinutes: de
 const yo = useQuery(api.auth.me, {});
 
 const eliminar = useMutation(api.expenses.eliminar);
+const cambiarTexto = useMutation(api.expenses.cambiarTexto);
 const anotarMonto = useMutation(api.expenses.anotarMonto);
 const terminarFijo = useMutation(api.expenses.terminarFijo);
 const eliminarFijo = useMutation(api.expenses.eliminarFijo);
@@ -174,6 +175,9 @@ onUnmounted(() => anchoLg.removeEventListener("change", seguirAncho));
 
 // Borrar y terminar preguntan en la propia fila, como archivar o cobrar en el resto de la app.
 const porBorrar = ref<string | null>(null);
+// El texto de un gasto se corrige en su propia fila, como el monto de un fijo.
+const corrigiendo = ref<string | null>(null);
+const textoNuevo = ref("");
 // Un fijo variable se anota en su propia fila, en el período que se está mirando.
 const anotando = ref<string | null>(null);
 const montoNuevo = ref<number | "">("");
@@ -215,6 +219,29 @@ async function guardarMonto(fijo: Fijo) {
   anotando.value = null;
   montoNuevo.value = "";
   emit("toast", `${fijo.name}: ${money(guardado)} en ${periodLabel(periodo.value)}.`);
+}
+
+function abrirTexto(gasto: Gasto) {
+  corrigiendo.value = corrigiendo.value === gasto._id ? null : gasto._id;
+  textoNuevo.value = gasto.description;
+  porBorrar.value = null;
+  cambiarTexto.error.value = null;
+}
+
+async function guardarTexto(gasto: Gasto) {
+  if (!textoNuevo.value.trim()) {
+    cambiarTexto.error.value = "Escribe en qué se gastó.";
+    return;
+  }
+
+  const puesto = await cambiarTexto.run({
+    expenseId: gasto._id as never,
+    description: textoNuevo.value,
+  });
+  if (puesto === undefined) return;
+
+  corrigiendo.value = null;
+  if (puesto !== gasto.description) emit("toast", `${gasto.description} ahora es ${puesto}.`);
 }
 
 async function borrar(gasto: Gasto) {
@@ -375,55 +402,88 @@ const error = computed(
                 <span class="tabular text-xs text-piel-700">{{ money(totales.gastos) }}</span>
               </div>
               <ul class="divide-y divide-arena-100">
-                <li
-                  v-for="gasto in gastos"
-                  :key="gasto._id"
-                  class="flex flex-col gap-0.5 px-4 py-3 sm:flex-row sm:items-baseline sm:gap-4"
-                >
-                  <div class="flex items-baseline gap-3 sm:contents">
-                    <p class="min-w-0 flex-1 truncate text-sm font-medium text-cacao-900 sm:order-1">
-                      {{ gasto.description }}
-                    </p>
-                    <span
-                      class="tabular shrink-0 font-semibold text-piel-800 sm:order-3 sm:w-28 sm:text-right"
-                    >
-                      {{ money(gasto.monto) }}
-                    </span>
-                  </div>
-
-                  <div class="flex items-baseline gap-3 sm:contents">
-                    <div class="flex min-w-0 flex-1 items-baseline gap-2 sm:order-2">
-                      <span class="chip shrink-0" :class="tono(gasto.payerId).chip">
-                        {{ gasto.payer }}
-                      </span>
-                      <p class="min-w-0 flex-1 truncate text-xs text-piel-700">
-                        {{ gasto.categoryName }} ·
-                        <span class="tabular">{{ time(gasto.createdAt) }}</span>
+                <li v-for="gasto in gastos" :key="gasto._id">
+                  <div class="flex flex-col gap-0.5 px-4 py-3 sm:flex-row sm:items-baseline sm:gap-4">
+                    <div class="flex items-baseline gap-3 sm:contents">
+                      <p class="min-w-0 flex-1 truncate text-sm font-medium text-cacao-900 sm:order-1">
+                        {{ gasto.description }}
                       </p>
+                      <span
+                        class="tabular shrink-0 font-semibold text-piel-800 sm:order-3 sm:w-28 sm:text-right"
+                      >
+                        {{ money(gasto.monto) }}
+                      </span>
                     </div>
 
-                    <span class="flex shrink-0 items-baseline justify-end gap-1 sm:order-4 sm:min-w-20">
-                      <template v-if="porBorrar === gasto._id">
-                        <span class="text-xs text-piel-700">¿Borrar?</span>
-                        <button
-                          class="btn-link font-semibold text-quemado"
-                          type="button"
-                          :disabled="eliminar.pending.value"
-                          @click="borrar(gasto)"
-                        >
-                          Sí
-                        </button>
-                        <button class="btn-link" type="button" @click="porBorrar = null">No</button>
-                      </template>
+                    <div class="flex items-baseline gap-3 sm:contents">
+                      <div class="flex min-w-0 flex-1 items-baseline gap-2 sm:order-2">
+                        <span class="chip shrink-0" :class="tono(gasto.payerId).chip">
+                          {{ gasto.payer }}
+                        </span>
+                        <p class="min-w-0 flex-1 truncate text-xs text-piel-700">
+                          {{ gasto.categoryName }} ·
+                          <span class="tabular">{{ time(gasto.createdAt) }}</span>
+                        </p>
+                      </div>
+
+                      <span class="flex shrink-0 items-baseline justify-end gap-1 sm:order-4 sm:min-w-20">
+                        <template v-if="porBorrar === gasto._id">
+                          <span class="text-xs text-piel-700">¿Borrar?</span>
+                          <button
+                            class="btn-link font-semibold text-quemado"
+                            type="button"
+                            :disabled="eliminar.pending.value"
+                            @click="borrar(gasto)"
+                          >
+                            Sí
+                          </button>
+                          <button class="btn-link" type="button" @click="porBorrar = null">No</button>
+                        </template>
+                        <template v-else>
+                          <button class="btn-link" type="button" @click="abrirTexto(gasto)">
+                            {{ corrigiendo === gasto._id ? "Cerrar" : "Editar" }}
+                          </button>
+                          <button
+                            class="btn-link hover:text-quemado"
+                            type="button"
+                            @click="porBorrar = gasto._id; corrigiendo = null"
+                          >
+                            Borrar
+                          </button>
+                        </template>
+                      </span>
+                    </div>
+                  </div>
+
+                  <div
+                    v-if="corrigiendo === gasto._id"
+                    class="border-t border-arena-200 bg-arena-50 px-4 py-3"
+                  >
+                    <div class="flex flex-wrap items-end gap-3">
+                      <div class="min-w-0 flex-1 basis-48">
+                        <label class="label" :for="`gasto-texto-${gasto._id}`">En qué se gastó</label>
+                        <input
+                          :id="`gasto-texto-${gasto._id}`"
+                          v-model="textoNuevo"
+                          class="field"
+                          autocomplete="off"
+                          autocapitalize="sentences"
+                          @keydown.enter="guardarTexto(gasto)"
+                        />
+                      </div>
                       <button
-                        v-else
-                        class="btn-link hover:text-quemado"
+                        class="btn-primary"
                         type="button"
-                        @click="porBorrar = gasto._id"
+                        :disabled="cambiarTexto.pending.value"
+                        @click="guardarTexto(gasto)"
                       >
-                        Borrar
+                        Guardar
                       </button>
-                    </span>
+                      <button class="btn-ghost" type="button" @click="corrigiendo = null">Cerrar</button>
+                    </div>
+                    <p v-if="cambiarTexto.error.value" class="mt-3 text-sm text-quemado">
+                      {{ cambiarTexto.error.value }}
+                    </p>
                   </div>
                 </li>
               </ul>
@@ -437,65 +497,101 @@ const error = computed(
                 <span class="tabular text-xs text-piel-700">{{ money(totales.cuotas) }}</span>
               </div>
               <ul class="divide-y divide-arena-100">
-                <li
-                  v-for="gasto in cuotas"
-                  :key="gasto._id"
-                  class="flex flex-col gap-0.5 px-4 py-3 sm:flex-row sm:items-baseline sm:gap-4"
-                >
-                  <div class="flex items-baseline gap-3 sm:contents">
-                    <p class="flex min-w-0 flex-1 items-baseline gap-2 sm:order-1">
-                      <span class="truncate text-sm font-medium text-cacao-900">
-                        {{ gasto.description }}
-                      </span>
-                      <span class="chip chip-dato shrink-0">
-                        {{ gasto.cuota }}/{{ gasto.installments }}
-                      </span>
-                    </p>
-                    <span
-                      class="tabular shrink-0 font-semibold text-piel-800 sm:order-3 sm:w-28 sm:text-right"
-                    >
-                      {{ money(gasto.monto) }}
-                    </span>
-                  </div>
-
-                  <div class="flex items-baseline gap-3 sm:contents">
-                    <div class="flex min-w-0 flex-1 items-baseline gap-2 sm:order-2">
-                      <span class="chip shrink-0" :class="tono(gasto.payerId).chip">
-                        {{ gasto.payer }}
-                      </span>
-                      <p class="min-w-0 flex-1 truncate text-xs text-piel-700">
-                        {{ gasto.categoryName }} ·
-                        <template v-if="gasto.restantes > 0">
-                          quedan <span class="tabular">{{ gasto.restantes }}</span>
-                          {{ gasto.restantes === 1 ? "cuota" : "cuotas" }}
-                        </template>
-                        <template v-else>última cuota</template>
-                        · total <span class="tabular">{{ money(gasto.total) }}</span>
+                <li v-for="gasto in cuotas" :key="gasto._id">
+                  <div class="flex flex-col gap-0.5 px-4 py-3 sm:flex-row sm:items-baseline sm:gap-4">
+                    <div class="flex items-baseline gap-3 sm:contents">
+                      <p class="flex min-w-0 flex-1 items-baseline gap-2 sm:order-1">
+                        <span class="truncate text-sm font-medium text-cacao-900">
+                          {{ gasto.description }}
+                        </span>
+                        <span class="chip chip-dato shrink-0">
+                          {{ gasto.cuota }}/{{ gasto.installments }}
+                        </span>
                       </p>
+                      <span
+                        class="tabular shrink-0 font-semibold text-piel-800 sm:order-3 sm:w-28 sm:text-right"
+                      >
+                        {{ money(gasto.monto) }}
+                      </span>
                     </div>
 
-                    <span class="flex shrink-0 items-baseline justify-end gap-1 sm:order-4 sm:min-w-20">
-                      <template v-if="porBorrar === gasto._id">
-                        <span class="text-xs text-piel-700">¿Borrar las cuotas?</span>
-                        <button
-                          class="btn-link font-semibold text-quemado"
-                          type="button"
-                          :disabled="eliminar.pending.value"
-                          @click="borrar(gasto)"
-                        >
-                          Sí
-                        </button>
-                        <button class="btn-link" type="button" @click="porBorrar = null">No</button>
-                      </template>
+                    <div class="flex items-baseline gap-3 sm:contents">
+                      <div class="flex min-w-0 flex-1 items-baseline gap-2 sm:order-2">
+                        <span class="chip shrink-0" :class="tono(gasto.payerId).chip">
+                          {{ gasto.payer }}
+                        </span>
+                        <p class="min-w-0 flex-1 truncate text-xs text-piel-700">
+                          {{ gasto.categoryName }} ·
+                          <template v-if="gasto.restantes > 0">
+                            quedan <span class="tabular">{{ gasto.restantes }}</span>
+                            {{ gasto.restantes === 1 ? "cuota" : "cuotas" }}
+                          </template>
+                          <template v-else>última cuota</template>
+                          · total <span class="tabular">{{ money(gasto.total) }}</span>
+                        </p>
+                      </div>
+
+                      <span class="flex shrink-0 items-baseline justify-end gap-1 sm:order-4 sm:min-w-20">
+                        <template v-if="porBorrar === gasto._id">
+                          <span class="text-xs text-piel-700">¿Borrar las cuotas?</span>
+                          <button
+                            class="btn-link font-semibold text-quemado"
+                            type="button"
+                            :disabled="eliminar.pending.value"
+                            @click="borrar(gasto)"
+                          >
+                            Sí
+                          </button>
+                          <button class="btn-link" type="button" @click="porBorrar = null">No</button>
+                        </template>
+                        <template v-else>
+                          <button class="btn-link" type="button" @click="abrirTexto(gasto)">
+                            {{ corrigiendo === gasto._id ? "Cerrar" : "Editar" }}
+                          </button>
+                          <button
+                            class="btn-link hover:text-quemado"
+                            type="button"
+                            @click="porBorrar = gasto._id; corrigiendo = null"
+                          >
+                            Borrar
+                          </button>
+                        </template>
+                      </span>
+                    </div>
+                  </div>
+
+                  <div
+                    v-if="corrigiendo === gasto._id"
+                    class="border-t border-arena-200 bg-arena-50 px-4 py-3"
+                  >
+                    <div class="flex flex-wrap items-end gap-3">
+                      <div class="min-w-0 flex-1 basis-48">
+                        <label class="label" :for="`gasto-texto-${gasto._id}`">En qué se gastó</label>
+                        <input
+                          :id="`gasto-texto-${gasto._id}`"
+                          v-model="textoNuevo"
+                          class="field"
+                          autocomplete="off"
+                          autocapitalize="sentences"
+                          @keydown.enter="guardarTexto(gasto)"
+                        />
+                      </div>
                       <button
-                        v-else
-                        class="btn-link hover:text-quemado"
+                        class="btn-primary"
                         type="button"
-                        @click="porBorrar = gasto._id"
+                        :disabled="cambiarTexto.pending.value"
+                        @click="guardarTexto(gasto)"
                       >
-                        Borrar
+                        Guardar
                       </button>
-                    </span>
+                      <button class="btn-ghost" type="button" @click="corrigiendo = null">Cerrar</button>
+                    </div>
+                    <p v-if="cambiarTexto.error.value" class="mt-3 text-sm text-quemado">
+                      {{ cambiarTexto.error.value }}
+                    </p>
+                    <p v-else class="mt-3 text-xs text-piel-700">
+                      Cambia en todas sus cuotas, también en los otros períodos.
+                    </p>
                   </div>
                 </li>
               </ul>
