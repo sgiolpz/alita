@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useId, watchEffect } from "vue";
+import { computed, ref, useId, watch, watchEffect } from "vue";
 import { api } from "../../convex/_generated/api";
 import { useMutation, useQuery } from "../lib/convex";
 
@@ -8,6 +8,8 @@ type Holder = { userId: string; userName: string; stock: number };
 const props = defineProps<{
   product: { _id: string; name: string; stock: number };
   holders: Holder[];
+  // Cada botón de la tarjeta abre el panel con una sola cosa que hacer.
+  modo: "entregar" | "devolver";
 }>();
 const emit = defineEmits<{ done: [message: string]; cerrar: [] }>();
 
@@ -29,13 +31,30 @@ const cuentas = computed(
 const lleva = computed(() => props.holders.find((h) => h.userId === persona.value)?.stock ?? 0);
 const elegida = computed(() => cuentas.value.find((u) => u._id === persona.value));
 
-// Lo habitual es llevarse uno mismo la mercadería, así que arranca preseleccionado.
+/*
+ * Lo habitual es llevarse uno mismo la mercadería, así que arranca preseleccionado.
+ * Al devolver, en cambio, solo tiene sentido alguien que lleve: uno si tiene, si no
+ * quien tenga más.
+ */
 watchEffect(() => {
+  if (persona.value) return;
   const mio = (yo.data.value as { _id: string } | null | undefined)?._id;
-  if (!persona.value && mio && cuentas.value.some((u) => u._id === mio)) persona.value = mio;
+
+  if (props.modo === "devolver") {
+    const conStock = props.holders.filter((h) => h.stock > 0).sort((a, b) => b.stock - a.stock);
+    const elegido = conStock.find((h) => h.userId === mio) ?? conStock[0];
+    if (elegido) persona.value = elegido.userId;
+  } else if (mio && cuentas.value.some((u) => u._id === mio)) {
+    persona.value = mio;
+  }
 });
 
-async function mover(direccion: "entregar" | "devolver") {
+// Lo que se devuelve suele ser todo lo que sobró: parte en lo que lleva esa persona.
+watch(persona, () => {
+  if (props.modo === "devolver" && lleva.value > 0) cantidad.value = lleva.value;
+});
+
+async function mover() {
   if (!persona.value) return;
   const args = {
     productId: props.product._id as never,
@@ -44,13 +63,13 @@ async function mover(direccion: "entregar" | "devolver") {
   };
 
   const hecho =
-    direccion === "entregar" ? await entregar.run(args) : await devolver.run(args);
+    props.modo === "entregar" ? await entregar.run(args) : await devolver.run(args);
   if (!hecho) return;
 
   const nombre = elegida.value?.name ?? "la cuenta";
   emit(
     "done",
-    direccion === "entregar"
+    props.modo === "entregar"
       ? `${nombre} recibió ${cantidad.value} de ${props.product.name}.`
       : `${nombre} devolvió ${cantidad.value} de ${props.product.name}.`,
   );
@@ -83,25 +102,33 @@ async function mover(direccion: "entregar" | "devolver") {
       </div>
 
       <button
+        v-if="modo === 'entregar'"
         class="btn-primary"
         type="button"
-        :disabled="!persona || entregar.pending.value || devolver.pending.value"
-        @click="mover('entregar')"
+        :disabled="!persona || entregar.pending.value"
+        @click="mover"
       >
         Entregar
       </button>
       <button
-        class="btn-ghost"
+        v-else
+        class="btn-primary"
         type="button"
-        :disabled="!persona || lleva <= 0 || entregar.pending.value || devolver.pending.value"
-        @click="mover('devolver')"
+        :disabled="!persona || lleva <= 0 || devolver.pending.value"
+        @click="mover"
       >
         Devolver
       </button>
       <button class="btn-ghost" type="button" @click="emit('cerrar')">Cerrar</button>
     </div>
 
-    <p class="mt-3 text-xs text-piel-700">
+    <p
+      v-if="modo === 'devolver' && !holders.some((h) => h.stock > 0)"
+      class="mt-3 text-xs text-piel-700"
+    >
+      Nadie tiene porciones de {{ product.name }} encima: no hay nada que devolver.
+    </p>
+    <p v-else class="mt-3 text-xs text-piel-700">
       <template v-if="persona">
         {{ elegida?.name }} tiene <span class="tabular font-semibold">{{ lleva }}</span> ·
       </template>

@@ -38,8 +38,11 @@ export default defineSchema({
       v.literal("venta"), // ventas anteriores al reparto por persona
       v.literal("entrega"),
       v.literal("devolucion"),
+      // Un conteo de lo que lleva alguien: la bodega no se mueve, cambia su carga.
+      v.literal("ajusteCarga"),
     ),
     quantity: v.number(), // positivo entra, negativo sale
+    // Lo que quedó en bodega; en un ajusteCarga, lo que quedó llevando esa persona.
     stockAfter: v.number(),
     // Lo que se pagó por la tanda, cuando el movimiento es una entrada. Guardarlo aquí
     // deja que después se calcule el costo de cada porción con el método que se elija.

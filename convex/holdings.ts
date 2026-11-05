@@ -127,6 +127,47 @@ export const devolver = mutation({
   },
 });
 
+/**
+ * Contar lo que alguien lleva encima y dejarlo en ese número, cuando no cuadra con lo
+ * que dice la app. La bodega no se toca: es un ajuste de su carga, no una devolución.
+ */
+export const ajustar = mutation({
+  args: {
+    token: v.string(),
+    productId: v.id("products"),
+    userId: v.id("users"),
+    stock: v.number(),
+    note: v.optional(v.string()),
+  },
+  handler: async (ctx, { token, productId, userId, stock, note }) => {
+    await requireAdmin(ctx, token);
+    if (!Number.isInteger(stock) || stock < 0) {
+      throw new ConvexError("El conteo tiene que ser un número entero, cero o más.");
+    }
+
+    const product = await ctx.db.get(productId);
+    if (!product) throw new ConvexError("Ese producto ya no existe.");
+    const quien = await ctx.db.get(userId);
+    if (!quien) throw new ConvexError("Esa cuenta ya no existe.");
+
+    const lleva = (await buscarCarga(ctx, userId, productId))?.stock ?? 0;
+    const delta = stock - lleva;
+    if (delta !== 0) {
+      await sumarCarga(ctx, userId, productId, delta);
+      await ctx.db.insert("stockMoves", {
+        productId,
+        kind: "ajusteCarga",
+        quantity: delta,
+        stockAfter: stock,
+        userId,
+        note,
+        createdAt: Date.now(),
+      });
+    }
+    return stock;
+  },
+});
+
 /** Los productos que esa persona lleva, con lo que hace falta para venderlos. */
 export async function cargaDe(ctx: QueryCtx, userId: Id<"users">) {
   const holdings = await ctx.db

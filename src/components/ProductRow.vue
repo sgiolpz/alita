@@ -3,6 +3,7 @@ import { computed, ref } from "vue";
 import { api } from "../../convex/_generated/api";
 import { useMutation } from "../lib/convex";
 import { money, plural } from "../lib/format";
+import CountPanel from "./CountPanel.vue";
 import DeliveryPanel from "./DeliveryPanel.vue";
 import ProductMoves from "./ProductMoves.vue";
 import StockGauge from "./StockGauge.vue";
@@ -35,14 +36,12 @@ const props = defineProps<{
 const emit = defineEmits<{ edit: [product: Product]; done: [message: string] }>();
 
 const addStock = useMutation(api.products.addStock);
-const setStock = useMutation(api.products.setStock);
 const setActive = useMutation(api.products.setActive);
 
-const panel = ref<"none" | "agregar" | "ajustar" | "entregar" | "movimientos" | "archivar">("none");
+type Panel = "agregar" | "ajustar" | "entregar" | "devolver" | "movimientos" | "archivar";
+const panel = ref<"none" | Panel>("none");
 const amount = ref(10);
 const costo = ref<number | "">("");
-const counted = ref(props.product.stock);
-const note = ref("");
 
 const state = computed(() => {
   if (props.product.stock <= 0) return { label: "Agotado", class: "bg-quemado/12 text-quemado" };
@@ -66,12 +65,10 @@ const totalTanda = computed(() =>
 
 const loMio = computed(() => props.holders.find((h) => h.userId === props.miId)?.stock ?? 0);
 
-function open(next: "agregar" | "ajustar" | "entregar" | "movimientos" | "archivar") {
+function open(next: Panel) {
   panel.value = panel.value === next ? "none" : next;
-  counted.value = props.product.stock;
   // Lo que se pagó la última vez viene puesto: casi siempre se repite, y si no, se escribe encima.
   costo.value = next === "agregar" ? (props.product.lastUnitCost ?? "") : "";
-  note.value = "";
 }
 
 async function confirmAdd() {
@@ -86,24 +83,11 @@ async function confirmAdd() {
     quantity: Number(amount.value),
     // Se escribe el precio de una porción, pero se guarda lo que costó toda la tanda.
     cost: unitario === undefined ? undefined : unitario * Number(amount.value),
-    note: note.value || undefined,
   });
   if (stock !== undefined) {
     panel.value = "none";
     const cuantas = plural(amount.value, "porción", "porciones");
     emit("done", `${amount.value === 1 ? "Entró" : "Entraron"} ${amount.value} ${cuantas} de ${props.product.name}.`);
-  }
-}
-
-async function confirmAdjust() {
-  const stock = await setStock.run({
-    productId: props.product._id as never,
-    stock: Number(counted.value),
-    note: note.value || "Conteo manual",
-  });
-  if (stock !== undefined) {
-    panel.value = "none";
-    emit("done", `${props.product.name} quedó en ${stock} ${plural(stock, "porción", "porciones")}.`);
   }
 }
 
@@ -158,6 +142,7 @@ async function archive() {
         <div v-if="admin" class="mt-3 flex flex-wrap gap-2">
           <button class="btn-ghost text-sm" type="button" @click="open('agregar')">Agregar stock</button>
           <button class="btn-ghost text-sm" type="button" @click="open('entregar')">Entregar</button>
+          <button class="btn-ghost text-sm" type="button" @click="open('devolver')">Devolver</button>
           <button class="btn-ghost text-sm" type="button" @click="open('ajustar')">Ajustar conteo</button>
           <button class="btn-ghost text-sm" type="button" @click="emit('edit', product)">Editar</button>
           <button class="btn-link" type="button" @click="open('movimientos')">
@@ -187,8 +172,11 @@ async function archive() {
       :por-unidad="product.portionType === 'unidad'"
     />
 
+    <!-- La clave lo arma de nuevo al pasar de Entregar a Devolver: cada uno elige distinto a quién. -->
     <DeliveryPanel
-      v-else-if="panel === 'entregar'"
+      v-else-if="panel === 'entregar' || panel === 'devolver'"
+      :key="panel"
+      :modo="panel"
       :product="product"
       :holders="holders"
       @done="
@@ -196,6 +184,14 @@ async function archive() {
           emit('done', mensaje);
         }
       "
+      @cerrar="panel = 'none'"
+    />
+
+    <CountPanel
+      v-else-if="panel === 'ajustar'"
+      :product="product"
+      :holders="holders"
+      @done="(mensaje) => emit('done', mensaje)"
       @cerrar="panel = 'none'"
     />
 
@@ -217,14 +213,11 @@ async function archive() {
       </div>
     </div>
 
-    <div v-else-if="panel !== 'none'" class="border-t border-arena-200 bg-arena-50 p-4">
+    <div v-else-if="panel === 'agregar'" class="border-t border-arena-200 bg-arena-50 p-4">
       <div class="flex flex-wrap items-end gap-3">
         <div class="w-32">
-          <label class="label" :for="`qty-${product._id}`">
-            {{ panel === "agregar" ? "Porciones que entran" : "Porciones contadas" }}
-          </label>
+          <label class="label" :for="`qty-${product._id}`">Porciones que entran</label>
           <input
-            v-if="panel === 'agregar'"
             :id="`qty-${product._id}`"
             v-model.number="amount"
             class="field tabular"
@@ -232,17 +225,8 @@ async function archive() {
             min="1"
             step="1"
           />
-          <input
-            v-else
-            :id="`qty-${product._id}`"
-            v-model.number="counted"
-            class="field tabular"
-            type="number"
-            min="0"
-            step="1"
-          />
         </div>
-        <div v-if="panel === 'agregar'" class="w-36">
+        <div class="w-36">
           <label class="label" :for="`costo-${product._id}`">
             Pagaste {{ product.portionType === "unidad" ? "por unidad" : "por bolsa" }}
           </label>
@@ -258,26 +242,17 @@ async function archive() {
           />
         </div>
 
-        <div v-if="panel === 'ajustar'" class="min-w-40 flex-1">
-          <label class="label" :for="`note-${product._id}`">Nota</label>
-          <input
-            :id="`note-${product._id}`"
-            v-model="note"
-            class="field"
-            placeholder="Merma, humedad, regalo…"
-          />
-        </div>
         <button
           class="btn-primary"
           type="button"
-          :disabled="addStock.pending.value || setStock.pending.value"
-          @click="panel === 'agregar' ? confirmAdd() : confirmAdjust()"
+          :disabled="addStock.pending.value"
+          @click="confirmAdd"
         >
-          {{ panel === "agregar" ? "Sumar al inventario" : "Dejar en ese número" }}
+          Sumar al inventario
         </button>
         <button class="btn-ghost" type="button" @click="panel = 'none'">Cerrar</button>
       </div>
-      <p v-if="panel === 'agregar'" class="mt-3 text-xs text-piel-700">
+      <p class="mt-3 text-xs text-piel-700">
         <template v-if="product.lastUnitCost !== undefined">
           Viene lo de la última tanda; cámbialo si esta vez pagaste otra cosa.
         </template>
@@ -290,8 +265,8 @@ async function archive() {
         </template>
       </p>
 
-      <p v-if="addStock.error.value || setStock.error.value" class="mt-3 text-sm text-quemado">
-        {{ addStock.error.value || setStock.error.value }}
+      <p v-if="addStock.error.value" class="mt-3 text-sm text-quemado">
+        {{ addStock.error.value }}
       </p>
     </div>
   </li>

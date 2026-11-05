@@ -6,7 +6,7 @@ import { money, plural, shortDate, time } from "../lib/format";
 
 type Movimiento = {
   _id: string;
-  kind: "entrada" | "ajuste" | "venta" | "entrega" | "devolucion";
+  kind: "entrada" | "ajuste" | "venta" | "entrega" | "devolucion" | "ajusteCarga";
   quantity: number;
   stockAfter: number;
   cost?: number;
@@ -35,6 +35,7 @@ const etiquetas: Record<Movimiento["kind"], string> = {
   venta: "Venta",
   entrega: "Entrega",
   devolucion: "Devolución",
+  ajusteCarga: "Ajuste",
 };
 
 const tonos: Record<Movimiento["kind"], string> = {
@@ -43,12 +44,25 @@ const tonos: Record<Movimiento["kind"], string> = {
   venta: "bg-quemado/12 text-quemado",
   entrega: "bg-tostado-500/15 text-tostado-600",
   devolucion: "bg-brote/15 text-brote",
+  ajusteCarga: "bg-piel-700/12 text-piel-800",
 };
 
 /** Quién está del otro lado del movimiento, cuando lo hay. */
 function conQuien(mov: Movimiento) {
   if (!mov.userName) return null;
-  return mov.kind === "devolucion" ? `devolvió ${mov.userName}` : `a ${mov.userName}`;
+  if (mov.kind === "devolucion") return `devolvió ${mov.userName}`;
+  if (mov.kind === "ajusteCarga") return `lo que lleva ${mov.userName}`;
+  return `a ${mov.userName}`;
+}
+
+/** Con cuánto quedó: la bodega, o la persona cuando se contó lo suyo. */
+function quedo(mov: Movimiento) {
+  const cuantas = props.porUnidad
+    ? plural(mov.stockAfter, "unidad", "unidades")
+    : plural(mov.stockAfter, "porción", "porciones");
+  return mov.kind === "ajusteCarga"
+    ? `${mov.userName} quedó con ${mov.stockAfter} ${cuantas}`
+    : `${plural(mov.stockAfter, "quedó", "quedaron")} ${mov.stockAfter} ${cuantas}`;
 }
 </script>
 
@@ -95,12 +109,7 @@ function conQuien(mov: Movimiento) {
           <span
             class="tabular shrink-0 text-right text-xs whitespace-nowrap text-piel-700 sm:order-5"
           >
-            {{ plural(mov.stockAfter, "quedó", "quedaron") }} {{ mov.stockAfter }}
-            {{
-              porUnidad
-                ? plural(mov.stockAfter, "unidad", "unidades")
-                : plural(mov.stockAfter, "porción", "porciones")
-            }}
+            {{ quedo(mov) }}
           </span>
         </div>
       </li>

@@ -263,7 +263,7 @@ export const moves = query({
         quantity: m.quantity,
         stockAfter: m.stockAfter,
         cost: m.cost,
-        // Solo las entregas y devoluciones tienen a alguien del otro lado.
+        // Las entregas, las devoluciones y los conteos de una carga tienen a alguien detrás.
         userName: m.userId ? (nombres.get(m.userId) ?? "Cuenta eliminada") : null,
         note: m.note,
         createdAt: m.createdAt,
