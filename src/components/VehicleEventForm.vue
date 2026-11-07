@@ -1,17 +1,21 @@
 <script setup lang="ts">
-import { computed, onUnmounted, reactive, ref, useId, watch } from "vue";
+import { computed, nextTick, onUnmounted, reactive, ref, useId, watch } from "vue";
 import { api } from "../../convex/_generated/api";
 import {
   CATEGORIAS,
+  MAX_ITEMS,
+  NOMBRE_DE_CLASE,
   NOMBRE_DE_TIPO,
   pautaCercana,
   proximaMantencion,
   type Categoria,
+  type ClaseDeItem,
+  type Item,
   type Tipo,
 } from "../../convex/auto";
 import { ACEPTA, preparar, subir } from "../lib/archivos";
 import { useMutation } from "../lib/convex";
-import { km, miles, money, todayKey } from "../lib/format";
+import { conMayusculaInicial, km, miles, money, todayKey } from "../lib/format";
 
 export type Adjunto = { storageId: string; name: string; url: string | null; type: string };
 
@@ -24,18 +28,21 @@ export type Movimiento = {
   milestone?: number;
   description: string;
   provider?: string;
+  items: Item[];
+  amount: number;
+  notes?: string;
+  files: Adjunto[];
+  // De la primera versión, antes de las líneas.
   parts?: string;
   supplies?: string;
   laborCost?: number;
   partsCost?: number;
-  amount: number;
-  notes?: string;
-  files: Adjunto[];
 };
 
 /*
- * Un formulario para dos familias: lo que pasa por el taller (mantención o reparación,
- * con su desglose de costos) y lo que se compra o se paga (con su categoría).
+ * Un formulario para dos familias: lo que pasa por el taller (mantención o reparación)
+ * y lo que se compra o se paga (con su categoría). En las dos, lo que se hizo o se
+ * compró se anota línea por línea, cada una con su monto, como en Gastos.
  */
 const props = defineProps<{
   vehiculo: { _id: string; interval: number; ultimoKm: number | null };
@@ -52,23 +59,20 @@ const id = useId();
 
 const m = props.movimiento;
 const hoy = todayKey();
-const texto = (n: number | undefined) => (n === undefined ? "" : n) as number | "";
+const taller = props.grupo === "taller";
 
 const form = reactive({
-  kind: (m?.kind ?? props.tipoInicial ?? (props.grupo === "taller" ? "mantencion" : "compra")) as Tipo,
+  kind: (m?.kind ?? props.tipoInicial ?? (taller ? "mantencion" : "compra")) as Tipo,
   category: (m?.category ?? "") as Categoria | "",
   day: m?.day ?? hoy,
-  km: texto(m?.km),
-  milestone: texto(m?.milestone),
+  km: (m?.km ?? "") as number | "",
+  milestone: (m?.milestone ?? "") as number | "",
   description: m?.description ?? "",
   provider: m?.provider ?? "",
-  parts: m?.parts ?? "",
-  supplies: m?.supplies ?? "",
-  laborCost: texto(m?.laborCost),
-  partsCost: texto(m?.partsCost),
-  // Con desglose el total se calcula; sin él, se escribe.
-  amount: texto(m && m.laborCost === undefined && m.partsCost === undefined ? m.amount : undefined),
-  notes: m?.notes ?? "",
+  // Los insumos escritos de corrido en la primera versión pasan a las observaciones.
+  notes: [m?.notes, m?.supplies && !m.items.length ? `Insumos: ${m.supplies}` : ""]
+    .filter(Boolean)
+    .join(". "),
 });
 
 const esMantencion = computed(() => form.kind === "mantencion");
@@ -86,7 +90,7 @@ const grupos = computed(() =>
 watch(
   () => form.category,
   (categoria) => {
-    if (props.grupo === "compra" && categoria) form.kind = CATEGORIAS[categoria].tipo;
+    if (!taller && categoria) form.kind = CATEGORIAS[categoria].tipo;
   },
 );
 
@@ -99,24 +103,127 @@ watch(
   () => form.km,
   (valor) => {
     if (!esMantencion.value || pautaAMano.value) return;
-    form.milestone = valor === "" || Number(valor) <= 0 ? "" : pautaCercana(Number(valor), props.vehiculo.interval);
+    form.milestone =
+      valor === "" || Number(valor) <= 0 ? "" : pautaCercana(Number(valor), props.vehiculo.interval);
   },
 );
 
 const numero = (valor: number | "") => (valor === "" ? undefined : Number(valor));
-
-const conDesglose = computed(() => form.laborCost !== "" || form.partsCost !== "");
-const total = computed(() =>
-  conDesglose.value
-    ? (numero(form.laborCost) ?? 0) + (numero(form.partsCost) ?? 0)
-    : (numero(form.amount) ?? 0),
-);
 
 /** Cómo quedaría la próxima con lo que se está escribiendo. */
 const proxima = computed(() => {
   const kmHecho = numero(form.km);
   if (!esMantencion.value || kmHecho === undefined) return null;
   return proximaMantencion({ km: kmHecho, milestone: numero(form.milestone) }, props.vehiculo.interval);
+});
+
+// ---------------------------- Las líneas ----------------------------
+
+type Linea = Item & { clave: number };
+let siguiente = 0;
+const conClave = (item: Item): Linea => ({ ...item, clave: siguiente++ });
+
+/** Un movimiento de la primera versión trae costos sueltos: se vuelven líneas. */
+function lineasDe(mov: Movimiento | undefined): Linea[] {
+  if (!mov) return [];
+  if (mov.items.length) return mov.items.map(conClave);
+
+  const viejas: Item[] = [];
+  if (mov.laborCost !== undefined) {
+    viejas.push({ type: "obra", description: "Mano de obra", amount: mov.laborCost });
+  }
+  if (mov.partsCost !== undefined) {
+    viejas.push({ type: "repuesto", description: mov.parts || "Repuestos e insumos", amount: mov.partsCost });
+  }
+  if (!viejas.length) {
+    viejas.push({
+      type: taller ? "obra" : undefined,
+      description: mov.description || NOMBRE_DE_TIPO[mov.kind],
+      amount: mov.amount,
+    });
+  }
+  return viejas.map(conClave);
+}
+
+const lineas = ref<Linea[]>(lineasDe(m));
+const nueva = reactive({
+  type: "obra" as ClaseDeItem,
+  description: "",
+  amount: "" as number | "",
+});
+const textoLinea = ref<HTMLInputElement | null>(null);
+const errorLinea = ref<string | null>(null);
+
+const escribiendo = computed(() => nueva.description.trim() !== "" || nueva.amount !== "");
+
+/** Pasa lo que está en la fila de escritura a la lista. Devuelve si se pudo. */
+function agregarLinea() {
+  errorLinea.value = null;
+  const texto = conMayusculaInicial(nueva.description);
+  const monto = Math.round(Number(nueva.amount));
+  if (!texto) {
+    errorLinea.value = taller ? "Escribe qué se hizo." : "Escribe qué se compró.";
+    return false;
+  }
+  if (nueva.amount === "" || !Number.isFinite(monto) || monto < 0) {
+    errorLinea.value = "Escribe cuánto costó esa línea.";
+    return false;
+  }
+  if (lineas.value.length >= MAX_ITEMS) {
+    errorLinea.value = `Un movimiento lleva hasta ${MAX_ITEMS} líneas.`;
+    return false;
+  }
+
+  lineas.value.push(
+    conClave({ type: taller ? nueva.type : undefined, description: texto, amount: monto }),
+  );
+  // La clase se queda puesta: los repuestos suelen venir varios seguidos.
+  nueva.description = "";
+  nueva.amount = "";
+  textoLinea.value?.focus();
+  return true;
+}
+
+/** Vuelve una línea a la fila de escritura para corregirla. */
+async function editarLinea(linea: Linea) {
+  if (escribiendo.value && !agregarLinea()) return;
+  lineas.value = lineas.value.filter((l) => l.clave !== linea.clave);
+  nueva.type = linea.type ?? "obra";
+  nueva.description = linea.description;
+  nueva.amount = linea.amount;
+  await nextTick();
+  textoLinea.value?.focus();
+}
+
+function quitarLinea(linea: Linea) {
+  lineas.value = lineas.value.filter((l) => l.clave !== linea.clave);
+}
+
+const total = computed(() => lineas.value.reduce((n, l) => n + l.amount, 0));
+
+/** En el taller, cuánto fue mano de obra, cuánto repuestos y cuánto insumos. */
+const porClase = computed(() =>
+  (["obra", "repuesto", "insumo"] as const)
+    .map((clase) => ({
+      clase,
+      monto: lineas.value.filter((l) => l.type === clase).reduce((n, l) => n + l.amount, 0),
+      cuantas: lineas.value.filter((l) => l.type === clase).length,
+    }))
+    .filter((fila) => fila.cuantas > 0),
+);
+
+const TONO_CLASE: Record<ClaseDeItem, string> = {
+  obra: "bg-tostado-500/15 text-tostado-600",
+  repuesto: "bg-brote/15 text-brote",
+  insumo: "bg-piel-700/12 text-piel-800",
+};
+
+const ejemplo = computed(() => {
+  if (!taller) return "Bencina 95";
+  if (esMantencion.value) {
+    return nueva.type === "obra" ? "Cambio de aceite" : nueva.type === "repuesto" ? "Filtro de aceite" : "Aceite 5W-30, 4 L";
+  }
+  return nueva.type === "obra" ? "Cambio de embrague" : nueva.type === "repuesto" ? "Kit de embrague" : "Líquido de frenos";
 });
 
 // ---------------------------- Fotos y comprobantes ----------------------------
@@ -176,7 +283,10 @@ const enviando = ref(false);
 
 async function guardar() {
   error.value = null;
-  if (props.grupo === "compra" && !form.category) {
+  // Lo que quedó escrito en la fila sin apretar Agregar también cuenta.
+  if (escribiendo.value && !agregarLinea()) return;
+
+  if (!taller && !form.category) {
     error.value = "Elige una categoría.";
     return;
   }
@@ -184,19 +294,14 @@ async function guardar() {
     error.value = "Anota el kilometraje de la mantención: de ahí sale la próxima.";
     return;
   }
-  if (!esMantencion.value && !form.description.trim()) {
-    error.value = props.grupo === "taller" ? "Escribe qué se reparó." : "Escribe qué se compró o en qué se gastó.";
-    return;
-  }
-  if (!conDesglose.value && form.amount === "") {
-    error.value = "Anota cuánto costó.";
+  if (!lineas.value.length) {
+    error.value = "Agrega al menos una línea con lo que se hizo o se compró.";
     return;
   }
 
   enviando.value = true;
   try {
     const files = await subirAdjuntos();
-    const taller = props.grupo === "taller";
     const datos = {
       kind: form.kind,
       category: taller || !form.category ? undefined : form.category,
@@ -205,11 +310,7 @@ async function guardar() {
       milestone: esMantencion.value ? numero(form.milestone) : undefined,
       description: form.description,
       provider: form.provider,
-      parts: taller ? form.parts : undefined,
-      supplies: esMantencion.value ? form.supplies : undefined,
-      laborCost: taller ? numero(form.laborCost) : undefined,
-      partsCost: taller ? numero(form.partsCost) : undefined,
-      amount: conDesglose.value ? undefined : numero(form.amount),
+      items: lineas.value.map(({ type, description, amount }) => ({ type, description, amount })),
       notes: form.notes,
       files: files as never,
       tzOffsetMinutes: new Date().getTimezoneOffset(),
@@ -243,12 +344,12 @@ async function guardar() {
     <div class="flex flex-wrap items-center gap-3">
       <h3 class="font-display text-lg font-bold text-cacao-900">
         {{ movimiento ? "Corregir" : "Anotar" }}
-        {{ grupo === "taller" ? NOMBRE_DE_TIPO[form.kind].toLowerCase() : "compra o gasto" }}
+        {{ taller ? NOMBRE_DE_TIPO[form.kind].toLowerCase() : "compra o gasto" }}
       </h3>
 
       <!-- Mantención y reparación comparten formulario: se cambia de una a otra sin perder lo escrito. -->
       <div
-        v-if="grupo === 'taller'"
+        v-if="taller"
         class="flex rounded-xl border border-arena-300 bg-arena-50 p-0.5"
         role="group"
         aria-label="Qué se hizo"
@@ -268,7 +369,7 @@ async function guardar() {
     </div>
 
     <div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <div v-if="grupo === 'compra'" class="sm:col-span-2 lg:col-span-1">
+      <div v-if="!taller" class="sm:col-span-2 lg:col-span-1">
         <label class="label" :for="`${id}-categoria`">Categoría</label>
         <select :id="`${id}-categoria`" v-model="form.category" class="field" required>
           <option value="" disabled>Elige una</option>
@@ -315,126 +416,110 @@ async function guardar() {
         />
       </div>
 
-      <div :class="grupo === 'compra' ? '' : 'sm:col-span-2 lg:col-span-1'">
-        <label class="label" :for="`${id}-proveedor`">{{ grupo === "taller" ? "Taller" : "Proveedor" }}</label>
+      <div>
+        <label class="label" :for="`${id}-proveedor`">{{ taller ? "Taller" : "Proveedor" }}</label>
         <input
           :id="`${id}-proveedor`"
           v-model="form.provider"
           class="field"
-          :placeholder="grupo === 'taller' ? 'Opcional' : 'Servicentro, tienda… (opcional)'"
+          :placeholder="taller ? 'Opcional' : 'Servicentro, tienda… (opcional)'"
           autocomplete="off"
         />
       </div>
 
-      <div class="sm:col-span-2" :class="grupo === 'taller' ? 'lg:col-span-4' : 'lg:col-span-3'">
-        <label class="label" :for="`${id}-desc`">
-          {{
-            esMantencion
-              ? "Trabajos efectuados"
-              : grupo === "taller"
-                ? "Qué se reparó"
-                : "Qué se compró o en qué se gastó"
-          }}
-        </label>
-        <textarea
-          v-if="grupo === 'taller'"
-          :id="`${id}-desc`"
-          v-model="form.description"
-          class="field min-h-20"
-          :placeholder="esMantencion ? 'Cambio de aceite y filtros, revisión de frenos… (opcional)' : 'Embrague, alternador…'"
-          autocapitalize="sentences"
-        ></textarea>
+      <div v-if="!esMantencion" class="sm:col-span-2" :class="taller ? 'lg:col-span-1' : 'lg:col-span-4'">
+        <label class="label" :for="`${id}-resumen`">Resumen</label>
         <input
-          v-else
-          :id="`${id}-desc`"
+          :id="`${id}-resumen`"
           v-model="form.description"
           class="field"
-          placeholder="Bencina 95, 4 neumáticos…"
+          :placeholder="taller ? 'Embrague (opcional)' : 'Compra en Autoplanet (opcional)'"
           autocomplete="off"
           autocapitalize="sentences"
         />
       </div>
+    </div>
 
-      <template v-if="grupo === 'taller'">
-        <div class="sm:col-span-2">
-          <label class="label" :for="`${id}-repuestos`">Repuestos utilizados</label>
-          <textarea
-            :id="`${id}-repuestos`"
-            v-model="form.parts"
-            class="field min-h-16"
-            placeholder="Filtro de aceite, filtro de aire… (opcional)"
-          ></textarea>
-        </div>
-        <div v-if="esMantencion" class="sm:col-span-2">
-          <label class="label" :for="`${id}-insumos`">Aceite y otros insumos</label>
-          <textarea
-            :id="`${id}-insumos`"
-            v-model="form.supplies"
-            class="field min-h-16"
-            placeholder="4 L de aceite 5W-30, refrigerante… (opcional)"
-          ></textarea>
-        </div>
+    <!-- ================= Línea por línea, como en Gastos ================= -->
+    <div class="mt-5 rounded-xl border border-arena-200 bg-arena-50 p-3">
+      <p class="label">{{ taller ? "Lo que se hizo" : "Lo que se compró" }}</p>
 
-        <div>
-          <label class="label" :for="`${id}-obra`">Mano de obra</label>
+      <div class="flex flex-wrap items-end gap-2">
+        <div v-if="taller" class="w-36">
+          <label class="sr-only" :for="`${id}-clase`">De qué es</label>
+          <select :id="`${id}-clase`" v-model="nueva.type" class="field">
+            <option v-for="(nombre, clase) in NOMBRE_DE_CLASE" :key="clase" :value="clase">{{ nombre }}</option>
+          </select>
+        </div>
+        <div class="min-w-0 flex-1 basis-44">
+          <label class="sr-only" :for="`${id}-linea`">{{ taller ? "Qué se hizo" : "Qué se compró" }}</label>
           <input
-            :id="`${id}-obra`"
-            v-model="form.laborCost"
+            :id="`${id}-linea`"
+            ref="textoLinea"
+            v-model="nueva.description"
+            class="field"
+            :placeholder="ejemplo"
+            autocomplete="off"
+            autocapitalize="sentences"
+            @keydown.enter.prevent="agregarLinea"
+          />
+        </div>
+        <div class="w-32">
+          <label class="sr-only" :for="`${id}-monto`">Monto</label>
+          <input
+            :id="`${id}-monto`"
+            v-model="nueva.amount"
             class="field tabular"
             type="number"
             min="0"
             step="1"
             inputmode="numeric"
-            placeholder="Opcional"
+            placeholder="Monto"
+            @keydown.enter.prevent="agregarLinea"
           />
         </div>
-        <div>
-          <label class="label" :for="`${id}-piezas`">Repuestos e insumos</label>
-          <input
-            :id="`${id}-piezas`"
-            v-model="form.partsCost"
-            class="field tabular"
-            type="number"
-            min="0"
-            step="1"
-            inputmode="numeric"
-            placeholder="Opcional"
-          />
-        </div>
-      </template>
+        <button class="btn-ghost" type="button" @click="agregarLinea">Agregar</button>
+      </div>
+      <p v-if="errorLinea" class="mt-2 text-sm text-quemado">{{ errorLinea }}</p>
 
-      <div>
-        <label class="label" :for="`${id}-total`">{{ grupo === "taller" ? "Costo total" : "Monto" }}</label>
-        <!-- Con desglose, el total no se escribe: es la suma, y así nunca dice otra cosa. -->
-        <p
-          v-if="conDesglose"
-          :id="`${id}-total`"
-          class="field tabular border-dashed bg-arena-50 font-semibold"
-        >
-          {{ money(total) }}
+      <ul v-if="lineas.length" class="mt-3 divide-y divide-arena-200 rounded-xl border border-arena-200 bg-hueso">
+        <li v-for="linea in lineas" :key="linea.clave" class="flex items-baseline gap-2 px-3 py-2">
+          <span v-if="linea.type" class="chip shrink-0" :class="TONO_CLASE[linea.type]">
+            {{ NOMBRE_DE_CLASE[linea.type] }}
+          </span>
+          <span class="min-w-0 flex-1 truncate text-sm text-cacao-900">{{ linea.description }}</span>
+          <span class="tabular shrink-0 text-sm font-semibold text-piel-800">{{ money(linea.amount) }}</span>
+          <span class="flex shrink-0 gap-1">
+            <button class="btn-link" type="button" @click="editarLinea(linea)">Editar</button>
+            <button class="btn-link hover:text-quemado" type="button" @click="quitarLinea(linea)">Quitar</button>
+          </span>
+        </li>
+      </ul>
+      <p v-else class="mt-3 text-xs text-piel-700">
+        Escribe cada cosa con su monto y apreta Agregar (o Enter). El total es la suma.
+      </p>
+
+      <div v-if="lineas.length" class="mt-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-1">
+        <p v-if="taller" class="text-xs text-piel-700">
+          <template v-for="(fila, i) in porClase" :key="fila.clase">
+            <template v-if="i > 0"> · </template>
+            {{ NOMBRE_DE_CLASE[fila.clase] }} <span class="tabular font-semibold">{{ money(fila.monto) }}</span>
+          </template>
         </p>
-        <input
-          v-else
-          :id="`${id}-total`"
-          v-model="form.amount"
-          class="field tabular"
-          type="number"
-          min="0"
-          step="1"
-          inputmode="numeric"
-          placeholder="0"
-        />
+        <p class="ml-auto text-sm text-piel-800">
+          Total <span class="tabular text-lg font-semibold text-cacao-900">{{ money(total) }}</span>
+        </p>
       </div>
+    </div>
 
-      <div class="sm:col-span-2" :class="grupo === 'taller' ? 'lg:col-span-1' : 'lg:col-span-4'">
-        <label class="label" :for="`${id}-obs`">Observaciones</label>
-        <input :id="`${id}-obs`" v-model="form.notes" class="field" placeholder="Opcional" autocomplete="off" />
-      </div>
+    <div class="mt-4">
+      <label class="label" :for="`${id}-obs`">Observaciones</label>
+      <input :id="`${id}-obs`" v-model="form.notes" class="field" placeholder="Opcional" autocomplete="off" />
     </div>
 
     <!-- Fotos del trabajo o de la boleta. -->
     <div class="mt-4">
-      <p class="label">{{ grupo === "taller" ? "Fotos y comprobantes" : "Comprobantes" }}</p>
+      <p class="label">{{ taller ? "Fotos y comprobantes" : "Comprobantes" }}</p>
       <div class="flex flex-wrap items-center gap-2">
         <div
           v-for="adjunto in adjuntos"

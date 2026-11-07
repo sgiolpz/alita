@@ -1,6 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
-import { categoriaDeVehiculo, tipoDeMovimiento } from "./auto";
+import { categoriaDeVehiculo, itemDeVehiculo, tipoDeMovimiento } from "./auto";
 
 export const portionType = v.union(v.literal("gramos"), v.literal("unidad"));
 
@@ -229,15 +229,20 @@ export default defineSchema({
     km: v.optional(v.number()),
     // La pauta que se hizo: la mantención de los 70.000, aunque el auto llegara con 73.000.
     milestone: v.optional(v.number()),
-    // Los trabajos efectuados, o qué se compró. Una mantención puede dejarla vacía.
+    // Un resumen opcional: "Compra en Autoplanet", "Embrague". El detalle va en items.
     description: v.string(),
     provider: v.optional(v.string()), // taller, servicentro o tienda
-    parts: v.optional(v.string()), // repuestos que se usaron
-    supplies: v.optional(v.string()), // aceite y otros insumos
-    laborCost: v.optional(v.number()), // mano de obra
-    partsCost: v.optional(v.number()), // repuestos e insumos
-    // Lo que costó en total, en CLP. Con desglose es la suma exacta de las dos partes.
+    // Lo que se hizo o se compró, línea por línea, cada una con su monto, como en Gastos.
+    // En el taller cada línea dice si fue mano de obra, un repuesto o un insumo.
+    items: v.optional(v.array(itemDeVehiculo)),
+    // Lo que costó en total, en CLP: siempre la suma exacta de las líneas.
     amount: v.number(),
+    // De la primera versión, antes de las líneas. Un movimiento que los tenga los pierde
+    // la próxima vez que se edite: el formulario los pasa a líneas.
+    parts: v.optional(v.string()),
+    supplies: v.optional(v.string()),
+    laborCost: v.optional(v.number()),
+    partsCost: v.optional(v.number()),
     notes: v.optional(v.string()),
     // Fotos y comprobantes guardados en el almacenamiento de archivos de Convex.
     files: v.optional(v.array(v.object({ storageId: v.id("_storage"), name: v.string() }))),

@@ -24,6 +24,30 @@ export const NOMBRE_DE_TIPO: Record<Tipo, string> = {
   gasto: "Otro gasto",
 };
 
+/*
+ * Una línea de un movimiento: qué se hizo o se compró y cuánto costó. En el taller
+ * además dice de qué es, para saber cuánto fue mano de obra y cuánto repuestos.
+ */
+export const claseDeItem = v.union(v.literal("obra"), v.literal("repuesto"), v.literal("insumo"));
+export type ClaseDeItem = "obra" | "repuesto" | "insumo";
+
+export const NOMBRE_DE_CLASE: Record<ClaseDeItem, string> = {
+  obra: "Mano de obra",
+  repuesto: "Repuesto",
+  insumo: "Insumo",
+};
+
+export const itemDeVehiculo = v.object({
+  type: v.optional(claseDeItem), // solo en mantenciones y reparaciones
+  description: v.string(),
+  amount: v.number(),
+});
+
+export type Item = { type?: ClaseDeItem; description: string; amount: number };
+
+/** Cuántas líneas caben en un movimiento. */
+export const MAX_ITEMS = 50;
+
 /** Cada categoría sabe si es una compra o un gasto: elegirla decide el tipo. */
 export const CATEGORIAS = {
   aceite: { nombre: "Aceite de motor", tipo: "compra" },

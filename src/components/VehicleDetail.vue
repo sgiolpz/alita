@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from "vue";
 import { api } from "../../convex/_generated/api";
-import { CATEGORIAS, NOMBRE_DE_TIPO, type Tipo } from "../../convex/auto";
+import { CATEGORIAS, NOMBRE_DE_CLASE, NOMBRE_DE_TIPO, type Tipo } from "../../convex/auto";
 import { useMutation, useQuery } from "../lib/convex";
 import { dayWithYear, km, miles, money, plural, shortDayLabel, todayKey } from "../lib/format";
 import VehicleEventForm, { type Movimiento } from "./VehicleEventForm.vue";
@@ -49,12 +49,25 @@ const PLURALES: Record<Tipo, string> = {
 };
 const TIPOS: Tipo[] = ["mantencion", "reparacion", "compra", "gasto"];
 
-/** Cómo se nombra un movimiento en su fila. */
+/** Cómo se nombra un movimiento en su fila: su resumen, o lo que dicen sus líneas. */
 function titulo(mov: Movimiento) {
-  if (mov.kind !== "mantencion") return mov.description;
-  return mov.milestone !== undefined
-    ? `Mantención de los ${miles(mov.milestone)} km`
-    : `Mantención a los ${km(mov.km ?? 0)}`;
+  if (mov.kind === "mantencion") {
+    return mov.milestone !== undefined
+      ? `Mantención de los ${miles(mov.milestone)} km`
+      : `Mantención a los ${km(mov.km ?? 0)}`;
+  }
+  return mov.description || mov.items.map((item) => item.description).join(", ");
+}
+
+/** En el taller, cuánto fue mano de obra, cuánto repuestos y cuánto insumos. */
+function porClase(mov: Movimiento) {
+  return (["obra", "repuesto", "insumo"] as const)
+    .map((clase) => ({
+      clase,
+      monto: mov.items.filter((i) => i.type === clase).reduce((n, i) => n + i.amount, 0),
+      hay: mov.items.some((i) => i.type === clase),
+    }))
+    .filter((fila) => fila.hay);
 }
 
 /** Lo que acompaña al título: dónde, a qué kilometraje y en qué categoría. */
@@ -424,7 +437,32 @@ async function borrarVehiculo() {
                       <dt class="label mb-0.5">{{ mov.category ? "Proveedor" : "Taller" }}</dt>
                       <dd class="text-piel-800">{{ mov.provider }}</dd>
                     </div>
-                    <div v-if="mov.kind === 'mantencion' && mov.description" class="sm:col-span-2">
+                    <div v-if="mov.items.length" class="sm:col-span-2">
+                      <dt class="label mb-1">
+                        {{ mov.kind === "mantencion" || mov.kind === "reparacion" ? "Lo que se hizo" : "Lo que se compró" }}
+                      </dt>
+                      <dd>
+                        <ul class="divide-y divide-arena-200 rounded-xl border border-arena-200 bg-hueso">
+                          <li
+                            v-for="(item, i) in mov.items"
+                            :key="i"
+                            class="flex items-baseline gap-2 px-3 py-1.5"
+                          >
+                            <span v-if="item.type" class="chip chip-dato shrink-0">{{ NOMBRE_DE_CLASE[item.type] }}</span>
+                            <span class="min-w-0 flex-1 text-piel-800">{{ item.description }}</span>
+                            <span class="tabular shrink-0 font-semibold text-piel-800">{{ money(item.amount) }}</span>
+                          </li>
+                        </ul>
+                        <p v-if="porClase(mov).length > 1" class="mt-1.5 text-xs text-piel-700">
+                          <template v-for="(fila, i) in porClase(mov)" :key="fila.clase">
+                            <template v-if="i > 0"> · </template>
+                            {{ NOMBRE_DE_CLASE[fila.clase] }}
+                            <span class="tabular font-semibold">{{ money(fila.monto) }}</span>
+                          </template>
+                        </p>
+                      </dd>
+                    </div>
+                    <div v-else-if="mov.kind === 'mantencion' && mov.description" class="sm:col-span-2">
                       <dt class="label mb-0.5">Trabajos efectuados</dt>
                       <dd class="whitespace-pre-line text-piel-800">{{ mov.description }}</dd>
                     </div>

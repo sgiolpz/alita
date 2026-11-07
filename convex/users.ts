@@ -3,6 +3,7 @@ import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import {
   action,
+  internalAction,
   internalMutation,
   mutation,
   query,
@@ -196,6 +197,31 @@ export const guardarNuevo = internalMutation({
     if (repetido) throw new ConvexError("Ese usuario ya existe.");
 
     return await ctx.db.insert("users", args);
+  },
+});
+
+/**
+ * Ponerle una clave nueva a una cuenta desde la consola, para cuando nadie que
+ * administre puede entrar a hacerlo. Es interna: no queda expuesta en internet.
+ * Cierra todas las sesiones de esa cuenta, porque nadie la está cambiando desde adentro.
+ *
+ *     npx convex run users:restablecerClave '{"username":"sergio","password":"…"}'
+ */
+export const restablecerClave = internalAction({
+  args: { username: v.string(), password: v.string() },
+  handler: async (ctx, { username, password }): Promise<string> => {
+    if (password.length < MINIMO) {
+      throw new ConvexError(`La contraseña necesita al menos ${MINIMO} caracteres.`);
+    }
+    const user = await ctx.runQuery(internal.auth.buscarUsuario, {
+      username: username.trim().toLowerCase(),
+    });
+    if (!user) throw new ConvexError(`No hay ninguna cuenta "${username}".`);
+
+    const salt = azarHex(16);
+    const hash = await derivar(password, salt);
+    await ctx.runMutation(internal.users.guardarClave, { userId: user._id, salt, hash, token: "" });
+    return `Clave de ${user.name} cambiada.`;
   },
 });
 

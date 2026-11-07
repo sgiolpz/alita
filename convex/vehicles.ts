@@ -6,7 +6,9 @@ import {
   CATEGORIAS,
   INTERVALO,
   KM_MAXIMO,
+  MAX_ITEMS,
   categoriaDeVehiculo,
+  itemDeVehiculo,
   patenteLimpia,
   proximaMantencion,
   tipoDeMovimiento,
@@ -66,6 +68,7 @@ export const detalle = query({
         milestone: m.milestone,
         description: m.description,
         provider: m.provider,
+        items: m.items ?? [],
         parts: m.parts,
         supplies: m.supplies,
         laborCost: m.laborCost,
@@ -285,11 +288,7 @@ const datosDelMovimiento = {
   milestone: v.optional(v.number()),
   description: v.string(),
   provider: v.optional(v.string()),
-  parts: v.optional(v.string()),
-  supplies: v.optional(v.string()),
-  laborCost: v.optional(v.number()),
-  partsCost: v.optional(v.number()),
-  amount: v.optional(v.number()),
+  items: v.array(itemDeVehiculo),
   notes: v.optional(v.string()),
   files: v.optional(v.array(archivo)),
   // El día de hoy depende de dónde se está: con esto se sabe si la fecha es futura.
@@ -398,9 +397,6 @@ async function movimientoLimpio(
   if (milestone === 0) throw new ConvexError("La pauta tiene que ser mayor que cero.");
 
   const description = conMayusculaInicial(datos.description);
-  if (!description && kind !== "mantencion") {
-    throw new ConvexError(taller ? "Escribe qué se reparó." : "Escribe qué se compró o en qué se gastó.");
-  }
 
   let category: DatosDelMovimiento["category"];
   if (!taller) {
@@ -411,14 +407,23 @@ async function movimientoLimpio(
     }
   }
 
-  // En el taller, con desglose el total es la suma de las dos partes: nunca otro número.
-  const laborCost = taller ? pesos(datos.laborCost) : undefined;
-  const partsCost = taller ? pesos(datos.partsCost) : undefined;
-  const amount =
-    laborCost !== undefined || partsCost !== undefined
-      ? (laborCost ?? 0) + (partsCost ?? 0)
-      : pesos(datos.amount);
-  if (amount === undefined) throw new ConvexError("Anota cuánto costó.");
+  // Línea por línea, como en Gastos. El total es la suma: nunca otro número.
+  if (!datos.items.length) throw new ConvexError("Agrega al menos una línea con lo que se hizo o se compró.");
+  if (datos.items.length > MAX_ITEMS) {
+    throw new ConvexError(`Un movimiento lleva hasta ${MAX_ITEMS} líneas.`);
+  }
+  const items = datos.items.map((item) => {
+    const texto = conMayusculaInicial(item.description);
+    if (!texto) throw new ConvexError("Cada línea necesita decir qué se hizo o se compró.");
+    return {
+      // Solo el taller distingue mano de obra, repuestos e insumos.
+      type: taller ? (item.type ?? "obra") : undefined,
+      description: texto,
+      amount: pesos(item.amount),
+    };
+  });
+  const amount = items.reduce((suma, item) => suma + item.amount, 0);
+  // Una mantención en garantía puede salir gratis; una compra, no.
   if (!taller && amount === 0) throw new ConvexError("El monto tiene que ser mayor que cero.");
 
   const files = datos.files ?? [];
@@ -443,10 +448,7 @@ async function movimientoLimpio(
     milestone,
     description,
     provider: opcional(datos.provider),
-    parts: taller ? opcional(datos.parts) : undefined,
-    supplies: kind === "mantencion" ? opcional(datos.supplies) : undefined,
-    laborCost,
-    partsCost,
+    items,
     amount,
     notes: opcional(datos.notes),
     files: files.length
@@ -464,9 +466,8 @@ function kilometros(km: number) {
   return entero;
 }
 
-/** Pesos enteros, cero o más. Lo que no viene, no viene. */
-function pesos(monto: number | undefined) {
-  if (monto === undefined) return undefined;
+/** Pesos enteros, cero o más. */
+function pesos(monto: number) {
   if (!Number.isInteger(monto) || monto < 0 || monto > 1_000_000_000) {
     throw new ConvexError("Los montos van en pesos enteros, sin centavos.");
   }
