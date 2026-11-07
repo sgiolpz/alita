@@ -9,6 +9,7 @@ y también lo de la casa.
 - **Inventario** — la bodega: crea el producto (nombre, porción en gramos o unidades, precio), súmale porciones cuando llega una tanda, ajusta el conteo cuando algo no cuadra —el de la bodega o el de lo que lleva cada persona—, y **entrega** porciones a quien va a venderlas o recibe de vuelta lo que sobró.
 - **Peso** — cada quien anota su peso en kilos, una vez al día. Si se pasó un día, se elige la fecha y el pesaje queda guardado con ella, no con la de hoy; como no se sabe a qué hora fue, el historial no le inventa una. Solo se toca el propio, y un día que ya tiene peso se corrige en vez de duplicarse. Abajo el historial va por día —una tarjeta por fecha, del más reciente al más antiguo— con lo que pesó cada quien y cuánto subió o bajó respecto de su vez anterior.
 - **Gastos** — los gastos de la casa. Se anota en qué se gastó, cuánto, en qué categoría y en cuántas cuotas; la fecha y la hora las pone la app. Lo escrito se puede corregir después desde **Editar**, en la misma fila; el monto, las cuotas y quién pagó no, porque mueven los totales: para eso se borra y se anota de nuevo. Todo se organiza por **período del 25 al 25** —el de febrero va del 25 de enero al 25 de febrero—, así que cada cuota cae sola en el período que le toca. Aparte se administran los **gastos fijos** —el agua, la luz, el dividendo: el nombre se escribe a mano—, con quién los paga y hasta qué mes van, o indefinidos. Los hay de dos clases: los de monto parejo, que valen lo mismo en todos los períodos, y los que **cambian cada mes**, que aparecen en cada período esperando su monto y se anotan cuando llega la cuenta. Cualquiera se puede editar, terminar en un mes o borrar. Las **categorías** de un gasto también se administran desde acá: se crean, se renombran, se archivan cuando dejan de usarse y se borran si no las usa ningún gasto. Cada persona tiene **su color** —el mismo que en Peso—, así que de un vistazo se ve qué paga Ivanna y qué paga Sergio; las píldoras de color son nombres, y las de contorno son datos del gasto. Cada gasto, suelto, en cuotas o fijo, es de quien se eligió como pagador al anotarlo, que parte siendo uno mismo. Arriba, el resumen del período dice **cuánto puso cada uno**, cuánto hay que pasarle al otro para quedar iguales —el mes se reparte a medias— y el total gastado.
+- **Auto** — los vehículos de la casa y todo lo que se gasta en ellos. Se registra cada uno con marca, modelo, año, patente y, si se quiere, color, VIN y notas, y cada cuántos km le toca mantención (10.000 si no se dice otra cosa). A cada vehículo se le anotan **mantenciones** y **reparaciones** —fecha, kilometraje, taller, trabajos, repuestos, insumos, mano de obra y repuestos por separado, observaciones y fotos— y **compras u otros gastos** con su categoría, proveedor, monto y comprobante. La próxima mantención se cuenta desde el kilometraje en que **de verdad** se hizo la última: la de los 70.000 hecha a los 73.000 deja la siguiente a los 83.000, con la pauta de los 80.000. Un auto con años encima no parte de cero: basta con anotar su última mantención. La app no sigue el cuentakilómetros ni avisa nada; el kilometraje que muestra es el último anotado. El panel dice por vehículo su última y su próxima mantención y lo invertido; adentro está el historial por año, filtrable por tipo, y cuánto se gastó entre dos fechas. No se mezcla con Gastos: lo del auto vive solo acá.
 
 Precios en pesos chilenos, sin decimales.
 
@@ -47,14 +48,20 @@ convex/
   weights.ts    el peso de cada quien: uno por día, propio, con su historial
   expenses.ts   gastos del hogar por período del 25 al 25, cuotas, gastos fijos
                 y las categorías que se administran desde la app
+  auto.ts       tipos y categorías de los movimientos de un vehículo, y cómo se
+                calcula la próxima mantención; lo comparten servidor y pantalla
+  vehicles.ts   vehículos y su bitácora: mantenciones, reparaciones, compras,
+                gastos y sus fotos en el almacenamiento de archivos de Convex
 src/
   lib/convex.ts composables useQuery / useMutation sobre ConvexClient
   lib/format.ts moneda CLP, horas, rango del día, etiquetas de porción y de período
   lib/personas.ts el color de cada persona, igual en todas las pantallas
+  lib/archivos.ts achica las fotos y sube fotos y PDF a Convex
   components/   LoginScreen, SalesScreen, InventoryScreen, DebtsScreen,
-                CalculatorScreen, WeightScreen, FinanceScreen, AdminScreen,
-                DeliveryPanel, CustomerField, ExpenseForm, FixedExpenseForm,
-                CategoryManager, ProductForm, ProductRow, ProductMoves, StockGauge
+                CalculatorScreen, WeightScreen, FinanceScreen, AutoScreen, AdminScreen,
+                DeliveryPanel, CountPanel, CustomerField, ExpenseForm, FixedExpenseForm,
+                CategoryManager, ProductForm, ProductRow, ProductMoves, StockGauge,
+                VehicleForm, VehicleDetail, VehicleEventForm
 ```
 
 ## Cómo se cuenta el stock

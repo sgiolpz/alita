@@ -96,3 +96,24 @@ function finDePeriodo(periodo: string) {
   const [year, month] = periodo.split("-").map(Number);
   return new Date(year, month - 1, 25);
 }
+
+/** Un número con sus miles marcados, como los montos: 73.000. */
+export const miles = (n: number) =>
+  Math.round(n)
+    .toString()
+    .replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+
+/** Kilómetros como se leen en el tablero: 73.000 km. */
+export const km = (n: number) => `${miles(n)} km`;
+
+const fechaConAno = new Intl.DateTimeFormat("es-CL", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
+
+/** Un día con su año, para historias que cruzan años: "5 sept 2026". */
+export const dayWithYear = (key: string) => fechaConAno.format(desdeClave(key));
+
+/** El día de hoy escrito como se guarda: AAAA-MM-DD. */
+export const todayKey = () => isoDay(new Date());

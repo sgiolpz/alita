@@ -9,6 +9,7 @@
  */
 
 import type * as auth from "../auth.js";
+import type * as auto from "../auto.js";
 import type * as cash from "../cash.js";
 import type * as customers from "../customers.js";
 import type * as expenses from "../expenses.js";
@@ -18,6 +19,7 @@ import type * as mensajes from "../mensajes.js";
 import type * as products from "../products.js";
 import type * as sales from "../sales.js";
 import type * as users from "../users.js";
+import type * as vehicles from "../vehicles.js";
 import type * as weights from "../weights.js";
 
 import type {
@@ -28,6 +30,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   auth: typeof auth;
+  auto: typeof auto;
   cash: typeof cash;
   customers: typeof customers;
   expenses: typeof expenses;
@@ -37,6 +40,7 @@ declare const fullApi: ApiFromModules<{
   products: typeof products;
   sales: typeof sales;
   users: typeof users;
+  vehicles: typeof vehicles;
   weights: typeof weights;
 }>;
 

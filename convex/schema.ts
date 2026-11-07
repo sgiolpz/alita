@@ -1,5 +1,6 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+import { categoriaDeVehiculo, tipoDeMovimiento } from "./auto";
 
 export const portionType = v.union(v.literal("gramos"), v.literal("unidad"));
 
@@ -198,6 +199,52 @@ export default defineSchema({
     .index("by_fixed_period", ["fixedId", "period"])
     .index("by_period", ["period"])
     .index("by_fixed", ["fixedId"]),
+
+  // Un vehículo de la casa. Sus gastos viven en vehicleEvents: el total, la última
+  // mantención y la próxima se calculan de ahí, así no hay dos números que se desfasen.
+  vehicles: defineTable({
+    brand: v.string(), // marca
+    model: v.string(),
+    year: v.number(),
+    plate: v.string(), // patente en mayúsculas y sin guiones, para reconocerla
+    color: v.optional(v.string()),
+    vin: v.optional(v.string()), // número de chasis o VIN
+    notes: v.optional(v.string()),
+    // Cada cuántos km toca mantención. Casi siempre 10.000, pero hay marcas que piden otra.
+    interval: v.number(),
+    active: v.boolean(), // archivado deja de aparecer en el panel, pero guarda su historia
+    createdBy: v.id("users"),
+    createdAt: v.number(),
+  }).index("by_plate", ["plate"]),
+
+  // Todo lo que se le hizo o se le compró a un vehículo, en una sola bitácora: así el
+  // historial y los totales de cualquier período salen de una misma consulta.
+  vehicleEvents: defineTable({
+    vehicleId: v.id("vehicles"),
+    kind: tipoDeMovimiento,
+    // En qué fue la compra o el gasto. Las mantenciones y reparaciones no la llevan.
+    category: v.optional(categoriaDeVehiculo),
+    day: v.string(), // AAAA-MM-DD, el día en que se hizo o se compró
+    // El cuentakilómetros ese día. Obligatorio en una mantención: de ahí sale la próxima.
+    km: v.optional(v.number()),
+    // La pauta que se hizo: la mantención de los 70.000, aunque el auto llegara con 73.000.
+    milestone: v.optional(v.number()),
+    // Los trabajos efectuados, o qué se compró. Una mantención puede dejarla vacía.
+    description: v.string(),
+    provider: v.optional(v.string()), // taller, servicentro o tienda
+    parts: v.optional(v.string()), // repuestos que se usaron
+    supplies: v.optional(v.string()), // aceite y otros insumos
+    laborCost: v.optional(v.number()), // mano de obra
+    partsCost: v.optional(v.number()), // repuestos e insumos
+    // Lo que costó en total, en CLP. Con desglose es la suma exacta de las dos partes.
+    amount: v.number(),
+    notes: v.optional(v.string()),
+    // Fotos y comprobantes guardados en el almacenamiento de archivos de Convex.
+    files: v.optional(v.array(v.object({ storageId: v.id("_storage"), name: v.string() }))),
+    createdBy: v.id("users"),
+    createdAt: v.number(),
+    updatedAt: v.optional(v.number()),
+  }).index("by_vehicle_day", ["vehicleId", "day"]),
 
   sales: defineTable({
     items: v.array(

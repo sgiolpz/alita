@@ -2,6 +2,7 @@
 import { computed, nextTick, onUnmounted, ref, watch } from "vue";
 import { api } from "../convex/_generated/api";
 import AdminScreen from "./components/AdminScreen.vue";
+import AutoScreen from "./components/AutoScreen.vue";
 import CalculatorScreen from "./components/CalculatorScreen.vue";
 import DebtsScreen from "./components/DebtsScreen.vue";
 import FinanceScreen from "./components/FinanceScreen.vue";
@@ -22,6 +23,7 @@ type Screen =
   | "calculadora"
   | "pesa"
   | "finanzas"
+  | "auto"
   | "usuarios";
 
 const pantallas: Screen[] = [
@@ -32,6 +34,7 @@ const pantallas: Screen[] = [
   "calculadora",
   "pesa",
   "finanzas",
+  "auto",
   "usuarios",
 ];
 
@@ -103,6 +106,7 @@ const tabs = computed<{ id: Screen; label: string }[]>(() => [
   { id: "calculadora", label: "Calculadora" },
   { id: "pesa", label: "Peso" },
   { id: "finanzas", label: "Gastos" },
+  { id: "auto", label: "Auto" },
   ...(usuario.value?.admin ? [{ id: "usuarios" as const, label: "Usuarios" }] : []),
 ]);
 
@@ -291,6 +295,7 @@ function showToast(message: string) {
         ref="pantallaGastos"
         @toast="showToast"
       />
+      <AutoScreen v-else-if="screen === 'auto'" @toast="showToast" />
       <AdminScreen v-else @toast="showToast" />
     </main>
   </div>
