@@ -3,6 +3,7 @@ import { computed, ref } from "vue";
 import { api } from "../../convex/_generated/api";
 import { useMutation, useQuery } from "../lib/convex";
 import { daysAgo, money, shortDate } from "../lib/format";
+import { copiar } from "../lib/portapapeles";
 
 type Sale = {
   _id: string;
@@ -10,7 +11,7 @@ type Sale = {
   total: number;
   customer?: string;
   sellerId?: string;
-  items: { name: string; quantity: number }[];
+  items: { name: string; quantity: number; subtotal: number }[];
 };
 
 type Cliente = { customer: string; total: number; since: number; sales: Sale[] };
@@ -72,6 +73,37 @@ async function cobrarVenta(sale: Sale, customer: string) {
   porCobrar.value = null;
   const done = await setPaid.run({ saleId: sale._id as never, paid: true });
   if (done !== undefined) emit("toast", `${customer} pagó ${money(sale.total)}.`);
+}
+
+/*
+ * El cobro escrito para mandarlo por WhatsApp: cada fiado con su día, de más viejo a
+ * más nuevo, lo que se llevó con lo que costó, y el total al final. Los asteriscos
+ * son las negritas de WhatsApp.
+ */
+function textoDeCobro(cliente: Cliente) {
+  const fiados = [...cliente.sales].sort((a, b) => a.createdAt - b.createdAt);
+  const bloques = fiados.map((venta) =>
+    [
+      `*${shortDate(venta.createdAt)}*`,
+      ...venta.items.map((i) => `• ${i.quantity}× ${i.name}: ${money(i.subtotal)}`),
+    ].join("\n"),
+  );
+  return [
+    `Hola ${cliente.customer}, te dejo el detalle de lo que tienes pendiente:`,
+    ...bloques,
+    `*Total: ${money(cliente.total)}*`,
+    "¡Gracias!",
+  ].join("\n\n");
+}
+
+async function copiarCobro(cliente: Cliente) {
+  const listo = await copiar(textoDeCobro(cliente));
+  emit(
+    "toast",
+    listo
+      ? `Cobro de ${cliente.customer} copiado: pégalo en WhatsApp.`
+      : "No se pudo copiar. Inténtalo de nuevo.",
+  );
 }
 
 async function cobrarTodo(cliente: Cliente) {
@@ -178,6 +210,9 @@ async function cobrarTodo(cliente: Cliente) {
                     @click="abierto = abierto === cliente.customer ? null : cliente.customer"
                   >
                     {{ abierto === cliente.customer ? "Ocultar" : "Ver detalle" }}
+                  </button>
+                  <button class="btn-link" type="button" @click="copiarCobro(cliente)">
+                    Copiar
                   </button>
                   <button
                     v-if="cliente.sales.every(puedoCobrar)"
