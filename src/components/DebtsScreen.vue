@@ -76,24 +76,23 @@ async function cobrarVenta(sale: Sale, customer: string) {
 }
 
 /*
- * El cobro escrito para mandarlo por WhatsApp: cada fiado con su día, de más viejo a
- * más nuevo, lo que se llevó con lo que costó, y el total al final. Los asteriscos
- * son las negritas de WhatsApp.
+ * El cobro escrito para mandarlo por WhatsApp: una línea por producto con su día, de
+ * más viejo a más nuevo, con lo que costó, y el total aparte, tras una línea en
+ * blanco. Los asteriscos son las negritas de WhatsApp.
  */
 function textoDeCobro(cliente: Cliente) {
   const fiados = [...cliente.sales].sort((a, b) => a.createdAt - b.createdAt);
-  const bloques = fiados.map((venta) =>
-    [
-      `*${shortDate(venta.createdAt)}*`,
-      ...venta.items.map((i) => `• ${i.quantity}× ${i.name}: ${money(i.subtotal)}`),
-    ].join("\n"),
+  const lineas = fiados.flatMap((venta) =>
+    venta.items.map(
+      (i) => `• ${shortDate(venta.createdAt)} · ${i.quantity}× ${i.name}: ${money(i.subtotal)}`,
+    ),
   );
   return [
-    `Hola, te dejo el detalle de lo que tienes pendiente:`,
-    ...bloques,
+    "Hola, te dejo el detalle de lo que tienes pendiente:",
+    ...lineas,
+    "",
     `*Total: ${money(cliente.total)}*`,
-    "¡Gracias!",
-  ].join("\n\n");
+  ].join("\n");
 }
 
 async function copiarCobro(cliente: Cliente) {
