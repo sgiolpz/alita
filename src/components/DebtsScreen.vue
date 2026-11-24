@@ -89,7 +89,7 @@ function textoDeCobro(cliente: Cliente) {
     ].join("\n"),
   );
   return [
-    `Hola ${cliente.customer}, te dejo el detalle de lo que tienes pendiente:`,
+    `Hola, te dejo el detalle de lo que tienes pendiente:`,
     ...bloques,
     `*Total: ${money(cliente.total)}*`,
     "¡Gracias!",
