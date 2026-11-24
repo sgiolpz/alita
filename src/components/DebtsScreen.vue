@@ -77,8 +77,8 @@ async function cobrarVenta(sale: Sale, customer: string) {
 
 /*
  * El cobro escrito para mandarlo por WhatsApp: una línea por producto con su día, de
- * más viejo a más nuevo, con lo que costó, y el total aparte, tras una línea en
- * blanco. Los asteriscos son las negritas de WhatsApp.
+ * más viejo a más nuevo, con lo que costó, y el total aparte. Una línea en
+ * blanco separa el saludo, los productos y el total. Los asteriscos son las negritas de WhatsApp.
  */
 function textoDeCobro(cliente: Cliente) {
   const fiados = [...cliente.sales].sort((a, b) => a.createdAt - b.createdAt);
@@ -89,6 +89,7 @@ function textoDeCobro(cliente: Cliente) {
   );
   return [
     "Hola, te dejo el detalle de lo que tienes pendiente:",
+    "",
     ...lineas,
     "",
     `*Total: ${money(cliente.total)}*`,
