@@ -133,7 +133,11 @@ async function cobrar(sale: Sale) {
   if (done !== undefined) emit("toast", (sale.customer ?? "El cliente") + " pagó " + money(sale.total) + ".");
 }
 
+// Anular borra la venta y no hay cómo deshacerlo, así que también se pregunta.
+const porAnular = ref<string | null>(null);
+
 async function cancelSale(saleId: string) {
+  porAnular.value = null;
   const hecho = await removeSale.run({ saleId: saleId as never });
   if (hecho === undefined) return;
   emit("toast", "Venta anulada. Las porciones volvieron a lo que tienes.");
@@ -387,7 +391,7 @@ async function cancelSale(saleId: string) {
                 </p>
 
                 <span class="flex shrink-0 items-baseline gap-1 xl:order-5">
-                  <!-- Al cobrar, la fila pregunta en su sitio en vez de abrir un diálogo. -->
+                  <!-- Al cobrar o anular, la fila pregunta en su sitio en vez de abrir un diálogo. -->
                   <template v-if="porCobrar === sale._id">
                     <span class="text-xs text-piel-700">¿Cobrar?</span>
                     <button
@@ -401,12 +405,25 @@ async function cancelSale(saleId: string) {
                     <button class="btn-link" type="button" @click="porCobrar = null">No</button>
                   </template>
 
+                  <template v-else-if="porAnular === sale._id">
+                    <span class="text-xs text-piel-700">¿Anular?</span>
+                    <button
+                      class="btn-link font-semibold text-quemado"
+                      type="button"
+                      :disabled="removeSale.pending.value"
+                      @click="cancelSale(sale._id)"
+                    >
+                      Sí
+                    </button>
+                    <button class="btn-link" type="button" @click="porAnular = null">No</button>
+                  </template>
+
                   <template v-else>
                     <button
                       v-if="sale.customer && !sale.paidAt && esMia(sale)"
                       class="btn-link text-tostado-600 hover:text-brote"
                       type="button"
-                      @click="porCobrar = sale._id"
+                      @click="porCobrar = sale._id; porAnular = null"
                     >
                       Cobrar
                     </button>
@@ -414,7 +431,7 @@ async function cancelSale(saleId: string) {
                       v-if="esMia(sale)"
                       class="btn-link hover:text-quemado"
                       type="button"
-                      @click="cancelSale(sale._id)"
+                      @click="porAnular = sale._id; porCobrar = null"
                     >
                       Anular
                     </button>

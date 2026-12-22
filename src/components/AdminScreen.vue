@@ -98,7 +98,7 @@ async function crearCuenta() {
                 <h3 class="font-display text-lg leading-tight font-bold text-cacao-900">
                   {{ user.name }}
                 </h3>
-                <span v-if="user.admin" class="chip bg-piel-700/12 text-piel-800">Administra</span>
+                <span v-if="user.admin" class="chip bg-piel-700/12 text-piel-800">Administrador</span>
                 <span v-if="user.username === miUsuario" class="text-xs text-piel-700">— eres tú</span>
               </div>
               <p class="tabular mt-0.5 text-sm text-piel-700">{{ user.username }}</p>
